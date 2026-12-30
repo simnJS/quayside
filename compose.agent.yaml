@@ -1,0 +1,15 @@
+# Connects the hub to the host agent: Stacks, Monitoring, apps from GitHub, sign-in switch on the Services page.
+#
+# Install the agent first (it runs on the machine itself, as root): sudo ./scripts/install-agent.sh
+# https://github.com/simnJS/quayside/blob/main/agent/README.md
+#
+# In .env:
+#   COMPOSE_FILE=compose.yaml:compose.agent.yaml
+#   HUB_AGENT_TOKEN=...                        written by the install script
+services:
+  hub:
+    environment:
+      HUB_AGENT_TOKEN: ${HUB_AGENT_TOKEN:?install the host agent first, its script writes this token in .env}
+    volumes:
+      # The folder, not the socket: the agent makes a new socket each time it starts
+      - /run/hub-agent:/run/hub-agent

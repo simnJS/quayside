@@ -1,0 +1,108 @@
+# Hub and its reverse proxy. Settings come from the .env file beside this one: cp .env.example .env
+#
+#   docker compose up -d --wait
+#
+# Optional parts are in files of their own, listed in COMPOSE_FILE (see .env.example):
+#   compose.traefik.yaml   use the Traefik you already have instead of the bundled proxy
+#   compose.cdn.yaml       file sharing
+#   compose.mail.yaml      mail server
+# Install guide: https://github.com/simnJS/quayside/blob/main/docs/install.md
+name: hub
+
+services:
+  hub:
+    image: ${HUB_IMAGE:-ghcr.io/simnjs/quayside:latest}
+    container_name: ${HUB_CONTAINER:-hub}
+    restart: unless-stopped
+    # Every variable of docs/configuration.md can be added to .env
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Empty without DOMAIN: the hub then refuses to start and says so in its log
+      PUBLIC_URL: ${DOMAIN:+https://${HUB_HOST:-hub.${DOMAIN}}}
+      IDP_ISSUER: ${DOMAIN:+https://${ID_HOST:-id.${DOMAIN}}}
+      CF_DNS_API_TOKEN: "" # the proxy's secret, not the hub's
+    volumes:
+      - hub-data:/data
+    ports:
+      # Admin API of the identity server, from this machine only (a token is required). Never publish it on 0.0.0.0
+      - 127.0.0.1:${HUB_API_PORT:-9091}:8081
+    networks:
+      proxy:
+        # Name under which the proxy and the services find the identity server
+        aliases: [auth]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=${PROXY_NETWORK:-proxy}
+      - traefik.http.routers.hub.rule=Host(`${HUB_HOST:-hub.${DOMAIN}}`)
+      - traefik.http.routers.hub.service=hub
+      - traefik.http.services.hub.loadbalancer.server.port=3000
+      # Sign-in pages
+      - traefik.http.routers.idp.rule=Host(`${ID_HOST:-id.${DOMAIN}}`)
+      - traefik.http.routers.idp.service=idp
+      - traefik.http.services.idp.loadbalancer.server.port=8080
+      # Way back from the sign-in, on every site protected by the hub
+      - traefik.http.routers.idp-return.rule=PathPrefix(`/_id/`)
+      - traefik.http.routers.idp-return.priority=1000
+      - traefik.http.routers.idp-return.service=idp
+
+  proxy:
+    image: ${PROXY_IMAGE:-${HUB_IMAGE:-ghcr.io/simnjs/quayside:latest}}
+    container_name: ${PROXY_CONTAINER:-proxy}
+    command: [proxy, serve]
+    restart: unless-stopped
+    # Root without any capability: it owns the Docker socket and its own volume, and can do nothing more. Reading the
+    # Docker socket is already a powerful right, whatever the user: see docs/security.md
+    user: "0:0"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    mem_limit: 256m
+    environment:
+      ACME_EMAIL: ${ACME_EMAIL:-}
+      CF_DNS_API_TOKEN: ${CF_DNS_API_TOKEN:-}
+      PROXY_ACME: ${PROXY_ACME:-on}
+      PROXY_ACME_DIRECTORY: ${PROXY_ACME_DIRECTORY:-}
+      PROXY_DATA: /proxy
+      PROXY_NETWORK: ${PROXY_NETWORK:-proxy}
+      PROXY_SELF: ${PROXY_CONTAINER:-proxy}
+    ports:
+      - ${HTTP_PORT:-80}:80
+      - ${HTTPS_PORT:-443}:443
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - proxy-data:/proxy
+    networks: [proxy]
+    healthcheck:
+      test: [CMD, /hub, proxy, healthcheck]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    labels:
+      - traefik.enable=true
+      # Middlewares for your own services. Declared here and not on the hub, so that a protected site stays closed while
+      # the hub restarts.
+      #   traefik.http.routers.<name>.middlewares=sso@docker          an account of the hub is required
+      #   traefik.http.routers.<name>.middlewares=strip-sso@docker    public route of an app that trusts these headers
+      - traefik.http.middlewares.sso.forwardauth.address=http://auth:8081/fa/check
+      - traefik.http.middlewares.sso.forwardauth.authResponseHeaders=X-Auth-User,X-Auth-Discord-Id,X-Auth-Name,X-Auth-Email,X-Auth-Groups,X-Auth-Admin
+      - traefik.http.middlewares.strip-sso.headers.customrequestheaders.X-Auth-User=
+      - traefik.http.middlewares.strip-sso.headers.customrequestheaders.X-Auth-Discord-Id=
+      - traefik.http.middlewares.strip-sso.headers.customrequestheaders.X-Auth-Name=
+      - traefik.http.middlewares.strip-sso.headers.customrequestheaders.X-Auth-Email=
+      - traefik.http.middlewares.strip-sso.headers.customrequestheaders.X-Auth-Groups=
+      - traefik.http.middlewares.strip-sso.headers.customrequestheaders.X-Auth-Admin=
+
+volumes:
+  hub-data:
+  proxy-data:
+
+networks:
+  # Your other services join it to be routed: `networks: { proxy: { external: true } }` in their own compose.yaml
+  proxy:
+    name: ${PROXY_NETWORK:-proxy}

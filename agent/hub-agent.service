@@ -1,0 +1,17 @@
+[Unit]
+Description=Hub host agent (socket /run/hub-agent/agent.sock)
+Documentation=https://github.com/simnJS/quayside/blob/main/agent/README.md
+After=docker.service
+Requires=docker.service
+
+[Service]
+# Settings (HUB_AGENT_*, HUB_DEFAULT_LANG), all optional: see agent/README.md
+EnvironmentFile=-/etc/hub-agent/agent.env
+ExecStart=/usr/local/sbin/hub-agent
+RuntimeDirectory=hub-agent
+RuntimeDirectoryPreserve=yes
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

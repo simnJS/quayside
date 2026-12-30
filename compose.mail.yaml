@@ -1,0 +1,84 @@
+# Mail server for your domain, read and written in the hub's webmail (it is the only client: no IMAP, no SMTP submission).
+#
+# In .env:
+#   COMPOSE_FILE=compose.yaml:compose.mail.yaml
+#   MAIL_API_SECRET=<openssl rand -hex 32>
+#   MAIL_HOST=mx.example.com                  optional: another name than mail.<domain>
+#
+# It also needs port 25 open both ways, the PTR record of your IP address, DNS records and keys. Read this first:
+# https://github.com/simnJS/quayside/blob/main/docs/install.md#mail-server
+services:
+  hub:
+    environment:
+      MAIL_API_URL: http://mail:8081
+      MAIL_API_SECRET: ${MAIL_API_SECRET:?set it in .env, at least 32 characters (openssl rand -hex 32)}
+      MAIL_HUB_DOMAINS: "*"
+
+  proxy:
+    environment:
+      PROXY_EXTRA_CERTS: ${DOMAIN:+${MAIL_HOST:-mail.${DOMAIN}}}
+
+  mail:
+    image: ${MAIL_IMAGE:-${HUB_IMAGE:-ghcr.io/simnjs/quayside:latest}}
+    container_name: ${MAIL_CONTAINER:-mail}
+    command: [mail, serve]
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    environment:
+      MAIL_HOSTNAME: ${DOMAIN:+${MAIL_HOST:-mail.${DOMAIN}}}
+      MAIL_API_SECRET: ${MAIL_API_SECRET}
+      MAIL_MTA_STS_MODE: ${MAIL_MTA_STS_MODE:-testing}
+      MAIL_POSTMASTER: ${MAIL_POSTMASTER:-}
+      HUB_DEFAULT_LANG: ${HUB_DEFAULT_LANG:-en}
+    ports:
+      # IPv4 only: over IPv6, Docker may hide the sender's address, which SPF and bans need
+      - 0.0.0.0:${SMTP_PORT:-25}:2525
+    volumes:
+      - mail-data:/data
+      - mail-certs:/data/certs:ro
+    # The internal API (port 8081) stays on this network: never publish or route it
+    networks:
+      proxy:
+        aliases: [mail]
+    healthcheck:
+      test: [CMD, /hub, mail, healthcheck]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    labels:
+      # MTA-STS policy, over HTTPS
+      - traefik.enable=true
+      - traefik.docker.network=${PROXY_NETWORK:-proxy}
+      - traefik.http.routers.mail-sts.rule=Host(`mta-sts.${DOMAIN}`)
+      - traefik.http.routers.mail-sts.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}
+      - traefik.http.routers.mail-sts.tls.certresolver=${TRAEFIK_CERTRESOLVER:-default}
+      - traefik.http.services.mail-sts.loadbalancer.server.port=8080
+
+  # Copies the certificate of the mail server out of the proxy's acme.json. No network.
+  mail-certs:
+    image: ${MAIL_IMAGE:-${HUB_IMAGE:-ghcr.io/simnjs/quayside:latest}}
+    command: [mail, certs, --from, "traefik:/proxy/acme.json", --to, /certs, --hosts, "${MAIL_HOST:-mail.${DOMAIN}}",
+              --every, "3600", --owner, "1001:1001"]
+    user: "0:0" # reads acme.json (mode 600), gives the copy to the mail server
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    security_opt: ["no-new-privileges:true"]
+    network_mode: none
+    restart: unless-stopped
+    volumes:
+      - proxy-data:/proxy:ro
+      - mail-certs:/certs
+    environment:
+      PROXY_DATA: /proxy
+    healthcheck: # lists the certificates it reads; also there because `up --wait` needs one in older versions of Compose
+      test: [CMD, /hub, proxy, certs]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  mail-data:
+  mail-certs:

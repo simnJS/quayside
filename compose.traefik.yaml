@@ -1,0 +1,35 @@
+# The hub behind the Traefik (v3, Docker provider) you already have, instead of the bundled proxy.
+#
+# In .env:
+#   COMPOSE_FILE=compose.yaml:compose.traefik.yaml
+#   TRAEFIK_CERTRESOLVER=letsencrypt     name of a certificate resolver in your Traefik
+#   TRAEFIK_ENTRYPOINT=websecure         name of its HTTPS entry point, if it is another one
+#   PROXY_NETWORK=proxy                  Docker network that Traefik shares with your services, if it is another one
+#
+# Guide: https://github.com/simnJS/quayside/blob/main/docs/reverse-proxies.md
+services:
+  proxy:
+    profiles: [bundled-proxy] # a profile nobody asks for: not started
+
+  hub:
+    labels:
+      - traefik.http.routers.hub.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}
+      - traefik.http.routers.hub.tls.certresolver=${TRAEFIK_CERTRESOLVER:?set it in .env to the name of the certificate resolver of your Traefik}
+      - traefik.http.routers.idp.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}
+      - traefik.http.routers.idp.tls.certresolver=${TRAEFIK_CERTRESOLVER}
+      - traefik.http.routers.idp-return.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}
+      - traefik.http.routers.idp-return.tls=true
+      # Better on Traefik's own container, once you protect services with it: Traefik ignores a router whose middleware is
+      # missing, which happens while the hub restarts if it is declared here. See the guide.
+      - traefik.http.middlewares.sso.forwardauth.address=http://auth:8081/fa/check
+      - traefik.http.middlewares.sso.forwardauth.authResponseHeaders=X-Auth-User,X-Auth-Discord-Id,X-Auth-Name,X-Auth-Email,X-Auth-Groups,X-Auth-Admin
+      - traefik.http.middlewares.strip-sso.headers.customrequestheaders.X-Auth-User=
+      - traefik.http.middlewares.strip-sso.headers.customrequestheaders.X-Auth-Discord-Id=
+      - traefik.http.middlewares.strip-sso.headers.customrequestheaders.X-Auth-Name=
+      - traefik.http.middlewares.strip-sso.headers.customrequestheaders.X-Auth-Email=
+      - traefik.http.middlewares.strip-sso.headers.customrequestheaders.X-Auth-Groups=
+      - traefik.http.middlewares.strip-sso.headers.customrequestheaders.X-Auth-Admin=
+
+networks:
+  proxy:
+    external: true

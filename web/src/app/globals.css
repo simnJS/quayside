@@ -1,0 +1,93 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  /* Polices Geist (posées auparavant par next/font, mêmes fichiers dans src/fonts) */
+  --font-geist: "Geist", "Geist Fallback";
+  --font-geist-mono: "Geist Mono", "Geist Mono Fallback";
+  --background: oklch(0.985 0.002 270);
+  --foreground: oklch(0.2 0.02 270);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.2 0.02 270);
+  --muted: oklch(0.955 0.006 270);
+  --muted-foreground: oklch(0.5 0.02 270);
+  --border: oklch(0.91 0.008 270);
+  --input: oklch(0.91 0.008 270);
+  --primary: oklch(0.56 0.2 274);
+  --primary-foreground: oklch(0.99 0 0);
+  --accent: oklch(0.95 0.02 274);
+  --accent-foreground: oklch(0.35 0.12 274);
+  --destructive: oklch(0.58 0.22 25);
+  --success: oklch(0.65 0.17 152);
+  --warning: oklch(0.75 0.16 75);
+  --ring: oklch(0.56 0.2 274);
+  --radius: 0.75rem;
+  /* Graphiques : palette de référence validée (dataviz), créneaux 1 et 2 */
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+}
+
+.dark {
+  --background: oklch(0.155 0.012 275);
+  --foreground: oklch(0.96 0.005 275);
+  --card: oklch(0.195 0.014 275);
+  --card-foreground: oklch(0.96 0.005 275);
+  --muted: oklch(0.24 0.014 275);
+  --muted-foreground: oklch(0.68 0.02 275);
+  --border: oklch(0.28 0.016 275);
+  --input: oklch(0.3 0.016 275);
+  --primary: oklch(0.64 0.19 274);
+  --primary-foreground: oklch(0.99 0 0);
+  --accent: oklch(0.28 0.05 274);
+  --accent-foreground: oklch(0.88 0.06 274);
+  --destructive: oklch(0.65 0.2 25);
+  --success: oklch(0.72 0.17 152);
+  --warning: oklch(0.8 0.15 75);
+  --ring: oklch(0.64 0.19 274);
+  --series-1: #3987e5;
+  --series-2: #d95926;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-ring: var(--ring);
+  --color-series-1: var(--series-1);
+  --color-series-2: var(--series-2);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+@layer base {
+  * { @apply border-border; }
+  html { color-scheme: light; }
+  html.dark { color-scheme: dark; }
+  body { @apply bg-background text-foreground antialiased; font-feature-settings: "cv11", "ss01"; }
+}
+
+.bg-grid {
+  background-image:
+    radial-gradient(60rem 30rem at 50% -10%, color-mix(in oklch, var(--primary) 22%, transparent), transparent 70%),
+    linear-gradient(to right, color-mix(in oklch, var(--border) 45%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklch, var(--border) 45%, transparent) 1px, transparent 1px);
+  background-size: 100% 100%, 48px 48px, 48px 48px;
+  mask-image: linear-gradient(to bottom, black 0%, transparent 85%);
+}

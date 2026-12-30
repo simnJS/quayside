@@ -1,0 +1,118 @@
+# File sharing: the Files page of the hub, public links on https://cdn.<domain>, upload API (ShareX), network drive (WebDAV).
+# The hub stores the files, nginx serves them.
+#
+# In .env:
+#   COMPOSE_FILE=compose.yaml:compose.cdn.yaml
+#   CDN_HIT_SECRET=<openssl rand -hex 32>     optional: turns on the view counter
+#   CDN_HOST=files.example.com                optional: another name than cdn.<domain>
+#
+# The name needs a DNS record that points to this machine. Keep it on a host of its own: people upload what they want there.
+services:
+  hub:
+    environment:
+      CDN_PUBLIC_URL: ${DOMAIN:+https://${CDN_HOST:-cdn.${DOMAIN}}}
+      CDN_DIR: /cdn
+    volumes:
+      - cdn-data:/cdn
+
+  cdn:
+    image: nginxinc/nginx-unprivileged:1.29-alpine
+    restart: unless-stopped
+    user: "1001:1001" # the hub's: it reads the hub's files without any chown
+    depends_on: [hub]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    volumes:
+      - cdn-data:/cdn:ro
+    configs:
+      - source: cdn-nginx
+        target: /etc/nginx/nginx.conf
+    networks: [proxy]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=${PROXY_NETWORK:-proxy}
+      - traefik.http.routers.cdn.rule=Host(`${CDN_HOST:-cdn.${DOMAIN}}`)
+      - traefik.http.routers.cdn.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}
+      - traefik.http.routers.cdn.tls.certresolver=${TRAEFIK_CERTRESOLVER:-default}
+      - traefik.http.services.cdn.loadbalancer.server.port=8080
+
+volumes:
+  cdn-data:
+
+configs:
+  cdn-nginx:
+    # `$$` is how Compose writes a `$`
+    content: |
+      worker_processes 2;
+      error_log /dev/stderr warn;
+      pid /tmp/nginx.pid;
+      events { worker_connections 1024; }
+      http {
+        include /etc/nginx/mime.types;
+        default_type application/octet-stream;
+        client_body_temp_path /tmp/client_temp;
+        proxy_temp_path /tmp/proxy_temp;
+        fastcgi_temp_path /tmp/fastcgi_temp;
+        uwsgi_temp_path /tmp/uwsgi_temp;
+        scgi_temp_path /tmp/scgi_temp;
+        access_log off;
+        sendfile on;
+
+        map $$http_user_agent $$upright {
+          default        "";
+          "~*discordbot" "/_d";      # Discord ignores the EXIF rotation of photos: it gets an upright copy, if there is one
+        }
+        # Pages somebody uploaded must not run scripts
+        map $$uri $$file_csp {
+          default                         "";
+          "~*\.(html?|xhtml|svg|xml)$$"   "sandbox; default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'";
+        }
+        server {
+          listen 8080;
+          server_tokens off;
+          resolver 127.0.0.11 valid=10s;   # Docker's DNS: follows the hub when it is recreated
+          set $$hub http://hub:3000;
+          client_max_body_size 0;          # the hub has its own limit, CDN_MAX_BYTES
+          proxy_request_buffering off;
+          proxy_buffering off;
+          proxy_http_version 1.1;
+          proxy_read_timeout 600s;
+          proxy_set_header Host $$host;
+          proxy_set_header X-Forwarded-For $$http_x_forwarded_for;
+          proxy_set_header X-Forwarded-Proto https;
+
+          location / { return 404; }
+
+          # Files: /<id>.<ext>
+          location ~ "^/[A-Za-z0-9]{8}\.[a-z0-9]{1,10}$$" {
+            root /cdn/files;
+            try_files $$upright$$uri $$uri =404;
+            mirror /_hit;
+            charset utf-8;
+            add_header X-Content-Type-Options nosniff always;
+            add_header Content-Security-Policy $$file_csp always;
+            add_header Cache-Control "public, max-age=3600";
+          }
+          location = /_hit {
+            internal;
+            proxy_pass_request_body off;
+            proxy_set_header Content-Length "";
+            proxy_set_header X-Cdn-Secret "${CDN_HIT_SECRET:-}";
+            proxy_pass $$hub/api/cdn/hit$$request_uri;
+          }
+
+          # Share page, upload API (with an API token), network drive
+          location ~ "^/v/[A-Za-z0-9]{8}$$" {
+            rewrite ^/v/(.*)$$ /api/cdn/share/$$1 break;
+            proxy_pass $$hub;
+          }
+          location ~ ^/api/(upload|files|folders|delete)(/|$$) {
+            rewrite ^/api/(.*)$$ /api/cdn/$$1 break;
+            proxy_pass $$hub;
+          }
+          location ~ ^/dav(/|$$) {
+            proxy_pass $$hub;
+          }
+        }
+      }

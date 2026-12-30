@@ -1,0 +1,14 @@
+[workspace]
+resolver = "3"
+members = ["server", "agent", "idp", "mail", "proxy"]
+
+[workspace.package]
+edition = "2024"
+publish = false
+license = "AGPL-3.0-only"
+repository = "https://github.com/simnJS/quayside"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

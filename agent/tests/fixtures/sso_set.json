@@ -1,0 +1,1834 @@
+[
+ {
+  "stack": "base",
+  "router": "web",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  app:\n    image: nginx:1-alpine\n    labels:\n      - traefik.enable=true\n      - traefik.http.routers.web.rule=Host(`app.example.com`)\n      - traefik.http.routers.web.middlewares=admin-auth@docker,gzip@docker\n      - traefik.http.services.web.loadbalancer.server.port=80\n",
+  "output": "services:\n  app:\n    image: nginx:1-alpine\n    labels:\n      - traefik.enable=true\n      - traefik.http.routers.web.rule=Host(`app.example.com`)\n      - traefik.http.routers.web.middlewares=sso@docker,gzip@docker\n      - traefik.http.services.web.loadbalancer.server.port=80\n",
+  "chained": false
+ },
+ {
+  "stack": "base",
+  "router": "web",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  app:\n    image: nginx:1-alpine\n    labels:\n      - traefik.enable=true\n      - traefik.http.routers.web.rule=Host(`app.example.com`)\n      - traefik.http.routers.web.middlewares=sso@docker,gzip@docker\n      - traefik.http.services.web.loadbalancer.server.port=80\n",
+  "output": "services:\n  app:\n    image: nginx:1-alpine\n    labels:\n      - traefik.enable=true\n      - traefik.http.routers.web.rule=Host(`app.example.com`)\n      - traefik.http.routers.web.middlewares=sso@docker,gzip@docker\n      - traefik.http.services.web.loadbalancer.server.port=80\n",
+  "chained": true
+ },
+ {
+  "stack": "base",
+  "router": "web",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  app:\n    image: nginx:1-alpine\n    labels:\n      - traefik.enable=true\n      - traefik.http.routers.web.rule=Host(`app.example.com`)\n      - traefik.http.routers.web.middlewares=sso@docker,gzip@docker\n      - traefik.http.services.web.loadbalancer.server.port=80\n",
+  "output": "services:\n  app:\n    image: nginx:1-alpine\n    labels:\n      - traefik.enable=true\n      - traefik.http.routers.web.rule=Host(`app.example.com`)\n      - traefik.http.routers.web.middlewares=sso@docker,gzip@docker\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.web-public.rule=(Host(`app.example.com`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n      - traefik.http.routers.web-public.priority=500\n      - traefik.http.routers.web-public.middlewares=strip-sso@docker\n      - traefik.http.routers.web-public.service=web\n      - traefik.http.services.web.loadbalancer.server.port=80\n",
+  "chained": true
+ },
+ {
+  "stack": "base",
+  "router": "web",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  app:\n    image: nginx:1-alpine\n    labels:\n      - traefik.enable=true\n      - traefik.http.routers.web.rule=Host(`app.example.com`)\n      - traefik.http.routers.web.middlewares=sso@docker,gzip@docker\n      - traefik.http.services.web.loadbalancer.server.port=80\n",
+  "output": "services:\n  app:\n    image: nginx:1-alpine\n    labels:\n      - traefik.enable=true\n      - traefik.http.routers.web.rule=Host(`app.example.com`)\n      - traefik.http.routers.web.middlewares=gzip@docker\n      - traefik.http.services.web.loadbalancer.server.port=80\n",
+  "chained": true
+ },
+ {
+  "stack": "base",
+  "router": "web",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  app:\n    image: nginx:1-alpine\n    labels:\n      - traefik.enable=true\n      - traefik.http.routers.web.rule=Host(`app.example.com`)\n      - traefik.http.routers.web.middlewares=admin-auth@docker,gzip@docker\n      - traefik.http.services.web.loadbalancer.server.port=80\n",
+  "output": "services:\n  app:\n    image: nginx:1-alpine\n    labels:\n      - traefik.enable=true\n      - traefik.http.routers.web.rule=Host(`app.example.com`)\n      - traefik.http.routers.web.middlewares=sso@docker,gzip@docker\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.web-public.rule=(Host(`app.example.com`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n      - traefik.http.routers.web-public.priority=500\n      - traefik.http.routers.web-public.middlewares=strip-sso@docker\n      - traefik.http.routers.web-public.service=web\n      - traefik.http.services.web.loadbalancer.server.port=80\n",
+  "chained": false
+ },
+ {
+  "stack": "base",
+  "router": "web",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  app:\n    image: nginx:1-alpine\n    labels:\n      - traefik.enable=true\n      - traefik.http.routers.web.rule=Host(`app.example.com`)\n      - traefik.http.routers.web.middlewares=sso@docker,gzip@docker\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.web-public.rule=(Host(`app.example.com`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n      - traefik.http.routers.web-public.priority=500\n      - traefik.http.routers.web-public.middlewares=strip-sso@docker\n      - traefik.http.routers.web-public.service=web\n      - traefik.http.services.web.loadbalancer.server.port=80\n",
+  "output": "services:\n  app:\n    image: nginx:1-alpine\n    labels:\n      - traefik.enable=true\n      - traefik.http.routers.web.rule=Host(`app.example.com`)\n      - traefik.http.routers.web.middlewares=sso@docker,gzip@docker\n      - traefik.http.services.web.loadbalancer.server.port=80\n",
+  "chained": true
+ },
+ {
+  "stack": "base",
+  "router": "web",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  app:\n    image: nginx:1-alpine\n    labels:\n      - traefik.enable=true\n      - traefik.http.routers.web.rule=Host(`app.example.com`)\n      - traefik.http.routers.web.middlewares=sso@docker,gzip@docker\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.web-public.rule=(Host(`app.example.com`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n      - traefik.http.routers.web-public.priority=500\n      - traefik.http.routers.web-public.middlewares=strip-sso@docker\n      - traefik.http.routers.web-public.service=web\n      - traefik.http.services.web.loadbalancer.server.port=80\n",
+  "output": "services:\n  app:\n    image: nginx:1-alpine\n    labels:\n      - traefik.enable=true\n      - traefik.http.routers.web.rule=Host(`app.example.com`)\n      - traefik.http.routers.web.middlewares=sso@docker,gzip@docker\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.web-public.rule=(Host(`app.example.com`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n      - traefik.http.routers.web-public.priority=500\n      - traefik.http.routers.web-public.middlewares=strip-sso@docker\n      - traefik.http.routers.web-public.service=web\n      - traefik.http.services.web.loadbalancer.server.port=80\n",
+  "chained": true
+ },
+ {
+  "stack": "base",
+  "router": "web",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  app:\n    image: nginx:1-alpine\n    labels:\n      - traefik.enable=true\n      - traefik.http.routers.web.rule=Host(`app.example.com`)\n      - traefik.http.routers.web.middlewares=sso@docker,gzip@docker\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.web-public.rule=(Host(`app.example.com`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n      - traefik.http.routers.web-public.priority=500\n      - traefik.http.routers.web-public.middlewares=strip-sso@docker\n      - traefik.http.routers.web-public.service=web\n      - traefik.http.services.web.loadbalancer.server.port=80\n",
+  "output": "services:\n  app:\n    image: nginx:1-alpine\n    labels:\n      - traefik.enable=true\n      - traefik.http.routers.web.rule=Host(`app.example.com`)\n      - traefik.http.routers.web.middlewares=gzip@docker\n      - traefik.http.services.web.loadbalancer.server.port=80\n",
+  "chained": true
+ },
+ {
+  "stack": "base",
+  "router": "web",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  app:\n    image: nginx:1-alpine\n    labels:\n      - traefik.enable=true\n      - traefik.http.routers.web.rule=Host(`app.example.com`)\n      - traefik.http.routers.web.middlewares=admin-auth@docker,gzip@docker\n      - traefik.http.services.web.loadbalancer.server.port=80\n",
+  "output": "services:\n  app:\n    image: nginx:1-alpine\n    labels:\n      - traefik.enable=true\n      - traefik.http.routers.web.rule=Host(`app.example.com`)\n      - traefik.http.routers.web.middlewares=admin-auth@docker,gzip@docker\n      - traefik.http.services.web.loadbalancer.server.port=80\n",
+  "chained": false
+ },
+ {
+  "stack": "base",
+  "router": "web",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  app:\n    image: nginx:1-alpine\n    labels:\n      - traefik.enable=true\n      - traefik.http.routers.web.rule=Host(`app.example.com`)\n      - traefik.http.routers.web.middlewares=admin-auth@docker,gzip@docker\n      - traefik.http.services.web.loadbalancer.server.port=80\n",
+  "output": "services:\n  app:\n    image: nginx:1-alpine\n    labels:\n      - traefik.enable=true\n      - traefik.http.routers.web.rule=Host(`app.example.com`)\n      - traefik.http.routers.web.middlewares=sso@docker,gzip@docker\n      - traefik.http.services.web.loadbalancer.server.port=80\n",
+  "chained": true
+ },
+ {
+  "stack": "base",
+  "router": "web",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  app:\n    image: nginx:1-alpine\n    labels:\n      - traefik.enable=true\n      - traefik.http.routers.web.rule=Host(`app.example.com`)\n      - traefik.http.routers.web.middlewares=admin-auth@docker,gzip@docker\n      - traefik.http.services.web.loadbalancer.server.port=80\n",
+  "output": "services:\n  app:\n    image: nginx:1-alpine\n    labels:\n      - traefik.enable=true\n      - traefik.http.routers.web.rule=Host(`app.example.com`)\n      - traefik.http.routers.web.middlewares=sso@docker,gzip@docker\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.web-public.rule=(Host(`app.example.com`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n      - traefik.http.routers.web-public.priority=500\n      - traefik.http.routers.web-public.middlewares=strip-sso@docker\n      - traefik.http.routers.web-public.service=web\n      - traefik.http.services.web.loadbalancer.server.port=80\n",
+  "chained": true
+ },
+ {
+  "stack": "base",
+  "router": "web",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  app:\n    image: nginx:1-alpine\n    labels:\n      - traefik.enable=true\n      - traefik.http.routers.web.rule=Host(`app.example.com`)\n      - traefik.http.routers.web.middlewares=admin-auth@docker,gzip@docker\n      - traefik.http.services.web.loadbalancer.server.port=80\n",
+  "output": "services:\n  app:\n    image: nginx:1-alpine\n    labels:\n      - traefik.enable=true\n      - traefik.http.routers.web.rule=Host(`app.example.com`)\n      - traefik.http.routers.web.middlewares=admin-auth@docker,gzip@docker\n      - traefik.http.services.web.loadbalancer.server.port=80\n",
+  "chained": true
+ },
+ {
+  "stack": "base",
+  "router": "web",
+  "enabled": true,
+  "paths": [
+   "/x"
+  ],
+  "input": "services:\n  app:\n    image: nginx:1-alpine\n    labels:\n      - traefik.enable=true\n      - traefik.http.routers.web.rule=Host(`app.example.com`)\n      - traefik.http.routers.web.middlewares=admin-auth@docker,gzip@docker\n      - traefik.http.services.web.loadbalancer.server.port=80\n",
+  "output": "services:\n  app:\n    image: nginx:1-alpine\n    labels:\n      - traefik.enable=true\n      - traefik.http.routers.web.rule=Host(`app.example.com`)\n      - traefik.http.routers.web.middlewares=sso@docker,gzip@docker\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.web-public.rule=(Host(`app.example.com`)) && (PathPrefix(`/x`))\n      - traefik.http.routers.web-public.priority=500\n      - traefik.http.routers.web-public.middlewares=strip-sso@docker\n      - traefik.http.routers.web-public.service=web\n      - traefik.http.services.web.loadbalancer.server.port=80\n",
+  "chained": false
+ },
+ {
+  "stack": "base",
+  "router": "web",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  app:\n    image: nginx:1-alpine\n    labels:\n      - traefik.enable=true\n      - traefik.http.routers.web.rule=Host(`app.example.com`)\n      - traefik.http.routers.web.middlewares=sso@docker,gzip@docker\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.web-public.rule=(Host(`app.example.com`)) && (PathPrefix(`/x`))\n      - traefik.http.routers.web-public.priority=500\n      - traefik.http.routers.web-public.middlewares=strip-sso@docker\n      - traefik.http.routers.web-public.service=web\n      - traefik.http.services.web.loadbalancer.server.port=80\n",
+  "output": "services:\n  app:\n    image: nginx:1-alpine\n    labels:\n      - traefik.enable=true\n      - traefik.http.routers.web.rule=Host(`app.example.com`)\n      - traefik.http.routers.web.middlewares=sso@docker,gzip@docker\n      - traefik.http.services.web.loadbalancer.server.port=80\n",
+  "chained": true
+ },
+ {
+  "stack": "base",
+  "router": "web",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  app:\n    image: nginx:1-alpine\n    labels:\n      - traefik.enable=true\n      - traefik.http.routers.web.rule=Host(`app.example.com`)\n      - traefik.http.routers.web.middlewares=sso@docker,gzip@docker\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.web-public.rule=(Host(`app.example.com`)) && (PathPrefix(`/x`))\n      - traefik.http.routers.web-public.priority=500\n      - traefik.http.routers.web-public.middlewares=strip-sso@docker\n      - traefik.http.routers.web-public.service=web\n      - traefik.http.services.web.loadbalancer.server.port=80\n",
+  "output": "services:\n  app:\n    image: nginx:1-alpine\n    labels:\n      - traefik.enable=true\n      - traefik.http.routers.web.rule=Host(`app.example.com`)\n      - traefik.http.routers.web.middlewares=sso@docker,gzip@docker\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.web-public.rule=(Host(`app.example.com`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n      - traefik.http.routers.web-public.priority=500\n      - traefik.http.routers.web-public.middlewares=strip-sso@docker\n      - traefik.http.routers.web-public.service=web\n      - traefik.http.services.web.loadbalancer.server.port=80\n",
+  "chained": true
+ },
+ {
+  "stack": "base",
+  "router": "web",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  app:\n    image: nginx:1-alpine\n    labels:\n      - traefik.enable=true\n      - traefik.http.routers.web.rule=Host(`app.example.com`)\n      - traefik.http.routers.web.middlewares=sso@docker,gzip@docker\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.web-public.rule=(Host(`app.example.com`)) && (PathPrefix(`/x`))\n      - traefik.http.routers.web-public.priority=500\n      - traefik.http.routers.web-public.middlewares=strip-sso@docker\n      - traefik.http.routers.web-public.service=web\n      - traefik.http.services.web.loadbalancer.server.port=80\n",
+  "output": "services:\n  app:\n    image: nginx:1-alpine\n    labels:\n      - traefik.enable=true\n      - traefik.http.routers.web.rule=Host(`app.example.com`)\n      - traefik.http.routers.web.middlewares=gzip@docker\n      - traefik.http.services.web.loadbalancer.server.port=80\n",
+  "chained": true
+ },
+ {
+  "stack": "base",
+  "router": "absent",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  app:\n    image: nginx:1-alpine\n    labels:\n      - traefik.enable=true\n      - traefik.http.routers.web.rule=Host(`app.example.com`)\n      - traefik.http.routers.web.middlewares=admin-auth@docker,gzip@docker\n      - traefik.http.services.web.loadbalancer.server.port=80\n",
+  "error": "routeur absent introuvable dans le compose.yaml de base (labels en liste attendus)",
+  "chained": false
+ },
+ {
+  "stack": "base",
+  "router": "absent",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  app:\n    image: nginx:1-alpine\n    labels:\n      - traefik.enable=true\n      - traefik.http.routers.web.rule=Host(`app.example.com`)\n      - traefik.http.routers.web.middlewares=admin-auth@docker,gzip@docker\n      - traefik.http.services.web.loadbalancer.server.port=80\n",
+  "error": "routeur absent introuvable dans le compose.yaml de base (labels en liste attendus)",
+  "chained": false
+ },
+ {
+  "stack": "base",
+  "router": "absent",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  app:\n    image: nginx:1-alpine\n    labels:\n      - traefik.enable=true\n      - traefik.http.routers.web.rule=Host(`app.example.com`)\n      - traefik.http.routers.web.middlewares=admin-auth@docker,gzip@docker\n      - traefik.http.services.web.loadbalancer.server.port=80\n",
+  "error": "routeur absent introuvable dans le compose.yaml de base (labels en liste attendus)",
+  "chained": false
+ },
+ {
+  "stack": "base",
+  "router": "absent",
+  "enabled": true,
+  "paths": [
+   "/x"
+  ],
+  "input": "services:\n  app:\n    image: nginx:1-alpine\n    labels:\n      - traefik.enable=true\n      - traefik.http.routers.web.rule=Host(`app.example.com`)\n      - traefik.http.routers.web.middlewares=admin-auth@docker,gzip@docker\n      - traefik.http.services.web.loadbalancer.server.port=80\n",
+  "error": "routeur absent introuvable dans le compose.yaml de base (labels en liste attendus)",
+  "chained": false
+ },
+ {
+  "stack": "no-mw",
+  "router": "r",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`) && PathPrefix(`/app`)\n      - traefik.http.services.s.loadbalancer.server.port=1\nnetworks:\n  proxy:\n    external: true\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`) && PathPrefix(`/app`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.services.s.loadbalancer.server.port=1\nnetworks:\n  proxy:\n    external: true\n",
+  "chained": false
+ },
+ {
+  "stack": "no-mw",
+  "router": "r",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`) && PathPrefix(`/app`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.services.s.loadbalancer.server.port=1\nnetworks:\n  proxy:\n    external: true\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`) && PathPrefix(`/app`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.services.s.loadbalancer.server.port=1\nnetworks:\n  proxy:\n    external: true\n",
+  "chained": true
+ },
+ {
+  "stack": "no-mw",
+  "router": "r",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`) && PathPrefix(`/app`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.services.s.loadbalancer.server.port=1\nnetworks:\n  proxy:\n    external: true\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`) && PathPrefix(`/app`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.r-public.rule=(Host(`x.example.com`) && PathPrefix(`/app`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n      - traefik.http.routers.r-public.priority=500\n      - traefik.http.routers.r-public.middlewares=strip-sso@docker\n      - traefik.http.routers.r-public.service=s\n      - traefik.http.services.s.loadbalancer.server.port=1\nnetworks:\n  proxy:\n    external: true\n",
+  "chained": true
+ },
+ {
+  "stack": "no-mw",
+  "router": "r",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`) && PathPrefix(`/app`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.services.s.loadbalancer.server.port=1\nnetworks:\n  proxy:\n    external: true\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`) && PathPrefix(`/app`)\n      - traefik.http.services.s.loadbalancer.server.port=1\nnetworks:\n  proxy:\n    external: true\n",
+  "chained": true
+ },
+ {
+  "stack": "no-mw",
+  "router": "r",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`) && PathPrefix(`/app`)\n      - traefik.http.services.s.loadbalancer.server.port=1\nnetworks:\n  proxy:\n    external: true\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`) && PathPrefix(`/app`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.r-public.rule=(Host(`x.example.com`) && PathPrefix(`/app`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n      - traefik.http.routers.r-public.priority=500\n      - traefik.http.routers.r-public.middlewares=strip-sso@docker\n      - traefik.http.routers.r-public.service=s\n      - traefik.http.services.s.loadbalancer.server.port=1\nnetworks:\n  proxy:\n    external: true\n",
+  "chained": false
+ },
+ {
+  "stack": "no-mw",
+  "router": "r",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`) && PathPrefix(`/app`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.r-public.rule=(Host(`x.example.com`) && PathPrefix(`/app`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n      - traefik.http.routers.r-public.priority=500\n      - traefik.http.routers.r-public.middlewares=strip-sso@docker\n      - traefik.http.routers.r-public.service=s\n      - traefik.http.services.s.loadbalancer.server.port=1\nnetworks:\n  proxy:\n    external: true\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`) && PathPrefix(`/app`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.services.s.loadbalancer.server.port=1\nnetworks:\n  proxy:\n    external: true\n",
+  "chained": true
+ },
+ {
+  "stack": "no-mw",
+  "router": "r",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`) && PathPrefix(`/app`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.r-public.rule=(Host(`x.example.com`) && PathPrefix(`/app`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n      - traefik.http.routers.r-public.priority=500\n      - traefik.http.routers.r-public.middlewares=strip-sso@docker\n      - traefik.http.routers.r-public.service=s\n      - traefik.http.services.s.loadbalancer.server.port=1\nnetworks:\n  proxy:\n    external: true\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`) && PathPrefix(`/app`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.r-public.rule=(Host(`x.example.com`) && PathPrefix(`/app`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n      - traefik.http.routers.r-public.priority=500\n      - traefik.http.routers.r-public.middlewares=strip-sso@docker\n      - traefik.http.routers.r-public.service=s\n      - traefik.http.services.s.loadbalancer.server.port=1\nnetworks:\n  proxy:\n    external: true\n",
+  "chained": true
+ },
+ {
+  "stack": "no-mw",
+  "router": "r",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`) && PathPrefix(`/app`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.r-public.rule=(Host(`x.example.com`) && PathPrefix(`/app`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n      - traefik.http.routers.r-public.priority=500\n      - traefik.http.routers.r-public.middlewares=strip-sso@docker\n      - traefik.http.routers.r-public.service=s\n      - traefik.http.services.s.loadbalancer.server.port=1\nnetworks:\n  proxy:\n    external: true\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`) && PathPrefix(`/app`)\n      - traefik.http.services.s.loadbalancer.server.port=1\nnetworks:\n  proxy:\n    external: true\n",
+  "chained": true
+ },
+ {
+  "stack": "no-mw",
+  "router": "r",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`) && PathPrefix(`/app`)\n      - traefik.http.services.s.loadbalancer.server.port=1\nnetworks:\n  proxy:\n    external: true\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`) && PathPrefix(`/app`)\n      - traefik.http.services.s.loadbalancer.server.port=1\nnetworks:\n  proxy:\n    external: true\n",
+  "chained": false
+ },
+ {
+  "stack": "no-mw",
+  "router": "r",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`) && PathPrefix(`/app`)\n      - traefik.http.services.s.loadbalancer.server.port=1\nnetworks:\n  proxy:\n    external: true\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`) && PathPrefix(`/app`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.services.s.loadbalancer.server.port=1\nnetworks:\n  proxy:\n    external: true\n",
+  "chained": true
+ },
+ {
+  "stack": "no-mw",
+  "router": "r",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`) && PathPrefix(`/app`)\n      - traefik.http.services.s.loadbalancer.server.port=1\nnetworks:\n  proxy:\n    external: true\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`) && PathPrefix(`/app`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.r-public.rule=(Host(`x.example.com`) && PathPrefix(`/app`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n      - traefik.http.routers.r-public.priority=500\n      - traefik.http.routers.r-public.middlewares=strip-sso@docker\n      - traefik.http.routers.r-public.service=s\n      - traefik.http.services.s.loadbalancer.server.port=1\nnetworks:\n  proxy:\n    external: true\n",
+  "chained": true
+ },
+ {
+  "stack": "no-mw",
+  "router": "r",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`) && PathPrefix(`/app`)\n      - traefik.http.services.s.loadbalancer.server.port=1\nnetworks:\n  proxy:\n    external: true\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`) && PathPrefix(`/app`)\n      - traefik.http.services.s.loadbalancer.server.port=1\nnetworks:\n  proxy:\n    external: true\n",
+  "chained": true
+ },
+ {
+  "stack": "no-mw",
+  "router": "r",
+  "enabled": true,
+  "paths": [
+   "/x"
+  ],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`) && PathPrefix(`/app`)\n      - traefik.http.services.s.loadbalancer.server.port=1\nnetworks:\n  proxy:\n    external: true\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`) && PathPrefix(`/app`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.r-public.rule=(Host(`x.example.com`) && PathPrefix(`/app`)) && (PathPrefix(`/x`))\n      - traefik.http.routers.r-public.priority=500\n      - traefik.http.routers.r-public.middlewares=strip-sso@docker\n      - traefik.http.routers.r-public.service=s\n      - traefik.http.services.s.loadbalancer.server.port=1\nnetworks:\n  proxy:\n    external: true\n",
+  "chained": false
+ },
+ {
+  "stack": "no-mw",
+  "router": "r",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`) && PathPrefix(`/app`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.r-public.rule=(Host(`x.example.com`) && PathPrefix(`/app`)) && (PathPrefix(`/x`))\n      - traefik.http.routers.r-public.priority=500\n      - traefik.http.routers.r-public.middlewares=strip-sso@docker\n      - traefik.http.routers.r-public.service=s\n      - traefik.http.services.s.loadbalancer.server.port=1\nnetworks:\n  proxy:\n    external: true\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`) && PathPrefix(`/app`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.services.s.loadbalancer.server.port=1\nnetworks:\n  proxy:\n    external: true\n",
+  "chained": true
+ },
+ {
+  "stack": "no-mw",
+  "router": "r",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`) && PathPrefix(`/app`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.r-public.rule=(Host(`x.example.com`) && PathPrefix(`/app`)) && (PathPrefix(`/x`))\n      - traefik.http.routers.r-public.priority=500\n      - traefik.http.routers.r-public.middlewares=strip-sso@docker\n      - traefik.http.routers.r-public.service=s\n      - traefik.http.services.s.loadbalancer.server.port=1\nnetworks:\n  proxy:\n    external: true\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`) && PathPrefix(`/app`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.r-public.rule=(Host(`x.example.com`) && PathPrefix(`/app`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n      - traefik.http.routers.r-public.priority=500\n      - traefik.http.routers.r-public.middlewares=strip-sso@docker\n      - traefik.http.routers.r-public.service=s\n      - traefik.http.services.s.loadbalancer.server.port=1\nnetworks:\n  proxy:\n    external: true\n",
+  "chained": true
+ },
+ {
+  "stack": "no-mw",
+  "router": "r",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`) && PathPrefix(`/app`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.r-public.rule=(Host(`x.example.com`) && PathPrefix(`/app`)) && (PathPrefix(`/x`))\n      - traefik.http.routers.r-public.priority=500\n      - traefik.http.routers.r-public.middlewares=strip-sso@docker\n      - traefik.http.routers.r-public.service=s\n      - traefik.http.services.s.loadbalancer.server.port=1\nnetworks:\n  proxy:\n    external: true\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`) && PathPrefix(`/app`)\n      - traefik.http.services.s.loadbalancer.server.port=1\nnetworks:\n  proxy:\n    external: true\n",
+  "chained": true
+ },
+ {
+  "stack": "no-mw",
+  "router": "absent",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`) && PathPrefix(`/app`)\n      - traefik.http.services.s.loadbalancer.server.port=1\nnetworks:\n  proxy:\n    external: true\n",
+  "error": "routeur absent introuvable dans le compose.yaml de no-mw (labels en liste attendus)",
+  "chained": false
+ },
+ {
+  "stack": "no-mw",
+  "router": "absent",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`) && PathPrefix(`/app`)\n      - traefik.http.services.s.loadbalancer.server.port=1\nnetworks:\n  proxy:\n    external: true\n",
+  "error": "routeur absent introuvable dans le compose.yaml de no-mw (labels en liste attendus)",
+  "chained": false
+ },
+ {
+  "stack": "no-mw",
+  "router": "absent",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`) && PathPrefix(`/app`)\n      - traefik.http.services.s.loadbalancer.server.port=1\nnetworks:\n  proxy:\n    external: true\n",
+  "error": "routeur absent introuvable dans le compose.yaml de no-mw (labels en liste attendus)",
+  "chained": false
+ },
+ {
+  "stack": "no-mw",
+  "router": "absent",
+  "enabled": true,
+  "paths": [
+   "/x"
+  ],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`) && PathPrefix(`/app`)\n      - traefik.http.services.s.loadbalancer.server.port=1\nnetworks:\n  proxy:\n    external: true\n",
+  "error": "routeur absent introuvable dans le compose.yaml de no-mw (labels en liste attendus)",
+  "chained": false
+ },
+ {
+  "stack": "two-services",
+  "router": "r",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n",
+  "chained": false
+ },
+ {
+  "stack": "two-services",
+  "router": "r",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n",
+  "chained": true
+ },
+ {
+  "stack": "two-services",
+  "router": "r",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n",
+  "error": "service Traefik ambigu : ajouter traefik.http.routers.<r>.service au compose",
+  "chained": true
+ },
+ {
+  "stack": "two-services",
+  "router": "r",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n",
+  "chained": true
+ },
+ {
+  "stack": "two-services",
+  "router": "r",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n",
+  "error": "service Traefik ambigu : ajouter traefik.http.routers.<r>.service au compose",
+  "chained": false
+ },
+ {
+  "stack": "two-services",
+  "router": "r",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n",
+  "chained": false
+ },
+ {
+  "stack": "two-services",
+  "router": "r",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n",
+  "chained": true
+ },
+ {
+  "stack": "two-services",
+  "router": "r",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n",
+  "error": "service Traefik ambigu : ajouter traefik.http.routers.<r>.service au compose",
+  "chained": true
+ },
+ {
+  "stack": "two-services",
+  "router": "r",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n",
+  "chained": true
+ },
+ {
+  "stack": "two-services",
+  "router": "r",
+  "enabled": true,
+  "paths": [
+   "/x"
+  ],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n",
+  "error": "service Traefik ambigu : ajouter traefik.http.routers.<r>.service au compose",
+  "chained": false
+ },
+ {
+  "stack": "two-services",
+  "router": "absent",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n",
+  "error": "routeur absent introuvable dans le compose.yaml de two-services (labels en liste attendus)",
+  "chained": false
+ },
+ {
+  "stack": "two-services",
+  "router": "absent",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n",
+  "error": "routeur absent introuvable dans le compose.yaml de two-services (labels en liste attendus)",
+  "chained": false
+ },
+ {
+  "stack": "two-services",
+  "router": "absent",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n",
+  "error": "routeur absent introuvable dans le compose.yaml de two-services (labels en liste attendus)",
+  "chained": false
+ },
+ {
+  "stack": "two-services",
+  "router": "absent",
+  "enabled": true,
+  "paths": [
+   "/x"
+  ],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n",
+  "error": "routeur absent introuvable dans le compose.yaml de two-services (labels en liste attendus)",
+  "chained": false
+ },
+ {
+  "stack": "explicit",
+  "router": "other",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n      - traefik.http.routers.other.middlewares=sso@docker\n",
+  "chained": false
+ },
+ {
+  "stack": "explicit",
+  "router": "other",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n      - traefik.http.routers.other.middlewares=sso@docker\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n      - traefik.http.routers.other.middlewares=sso@docker\n",
+  "chained": true
+ },
+ {
+  "stack": "explicit",
+  "router": "other",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n      - traefik.http.routers.other.middlewares=sso@docker\n",
+  "error": "service Traefik ambigu : ajouter traefik.http.routers.<r>.service au compose",
+  "chained": true
+ },
+ {
+  "stack": "explicit",
+  "router": "other",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n      - traefik.http.routers.other.middlewares=sso@docker\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n",
+  "chained": true
+ },
+ {
+  "stack": "explicit",
+  "router": "other",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n",
+  "error": "service Traefik ambigu : ajouter traefik.http.routers.<r>.service au compose",
+  "chained": false
+ },
+ {
+  "stack": "explicit",
+  "router": "other",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n",
+  "chained": false
+ },
+ {
+  "stack": "explicit",
+  "router": "other",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n      - traefik.http.routers.other.middlewares=sso@docker\n",
+  "chained": true
+ },
+ {
+  "stack": "explicit",
+  "router": "other",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n",
+  "error": "service Traefik ambigu : ajouter traefik.http.routers.<r>.service au compose",
+  "chained": true
+ },
+ {
+  "stack": "explicit",
+  "router": "other",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n",
+  "chained": true
+ },
+ {
+  "stack": "explicit",
+  "router": "other",
+  "enabled": true,
+  "paths": [
+   "/x"
+  ],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n",
+  "error": "service Traefik ambigu : ajouter traefik.http.routers.<r>.service au compose",
+  "chained": false
+ },
+ {
+  "stack": "explicit",
+  "router": "r",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n",
+  "chained": false
+ },
+ {
+  "stack": "explicit",
+  "router": "r",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n",
+  "chained": true
+ },
+ {
+  "stack": "explicit",
+  "router": "r",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.r-public.rule=(Host(`x.example.com`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n      - traefik.http.routers.r-public.priority=500\n      - traefik.http.routers.r-public.middlewares=strip-sso@docker\n      - traefik.http.routers.r-public.service=b\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n",
+  "chained": true
+ },
+ {
+  "stack": "explicit",
+  "router": "r",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n",
+  "chained": true
+ },
+ {
+  "stack": "explicit",
+  "router": "r",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.r-public.rule=(Host(`x.example.com`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n      - traefik.http.routers.r-public.priority=500\n      - traefik.http.routers.r-public.middlewares=strip-sso@docker\n      - traefik.http.routers.r-public.service=b\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n",
+  "chained": false
+ },
+ {
+  "stack": "explicit",
+  "router": "r",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.r-public.rule=(Host(`x.example.com`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n      - traefik.http.routers.r-public.priority=500\n      - traefik.http.routers.r-public.middlewares=strip-sso@docker\n      - traefik.http.routers.r-public.service=b\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n",
+  "chained": true
+ },
+ {
+  "stack": "explicit",
+  "router": "r",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.r-public.rule=(Host(`x.example.com`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n      - traefik.http.routers.r-public.priority=500\n      - traefik.http.routers.r-public.middlewares=strip-sso@docker\n      - traefik.http.routers.r-public.service=b\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.r-public.rule=(Host(`x.example.com`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n      - traefik.http.routers.r-public.priority=500\n      - traefik.http.routers.r-public.middlewares=strip-sso@docker\n      - traefik.http.routers.r-public.service=b\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n",
+  "chained": true
+ },
+ {
+  "stack": "explicit",
+  "router": "r",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.r-public.rule=(Host(`x.example.com`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n      - traefik.http.routers.r-public.priority=500\n      - traefik.http.routers.r-public.middlewares=strip-sso@docker\n      - traefik.http.routers.r-public.service=b\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n",
+  "chained": true
+ },
+ {
+  "stack": "explicit",
+  "router": "r",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n",
+  "chained": false
+ },
+ {
+  "stack": "explicit",
+  "router": "r",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n",
+  "chained": true
+ },
+ {
+  "stack": "explicit",
+  "router": "r",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.r-public.rule=(Host(`x.example.com`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n      - traefik.http.routers.r-public.priority=500\n      - traefik.http.routers.r-public.middlewares=strip-sso@docker\n      - traefik.http.routers.r-public.service=b\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n",
+  "chained": true
+ },
+ {
+  "stack": "explicit",
+  "router": "r",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n",
+  "chained": true
+ },
+ {
+  "stack": "explicit",
+  "router": "r",
+  "enabled": true,
+  "paths": [
+   "/x"
+  ],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.r-public.rule=(Host(`x.example.com`)) && (PathPrefix(`/x`))\n      - traefik.http.routers.r-public.priority=500\n      - traefik.http.routers.r-public.middlewares=strip-sso@docker\n      - traefik.http.routers.r-public.service=b\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n",
+  "chained": false
+ },
+ {
+  "stack": "explicit",
+  "router": "r",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.r-public.rule=(Host(`x.example.com`)) && (PathPrefix(`/x`))\n      - traefik.http.routers.r-public.priority=500\n      - traefik.http.routers.r-public.middlewares=strip-sso@docker\n      - traefik.http.routers.r-public.service=b\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n",
+  "chained": true
+ },
+ {
+  "stack": "explicit",
+  "router": "r",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.r-public.rule=(Host(`x.example.com`)) && (PathPrefix(`/x`))\n      - traefik.http.routers.r-public.priority=500\n      - traefik.http.routers.r-public.middlewares=strip-sso@docker\n      - traefik.http.routers.r-public.service=b\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.r-public.rule=(Host(`x.example.com`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n      - traefik.http.routers.r-public.priority=500\n      - traefik.http.routers.r-public.middlewares=strip-sso@docker\n      - traefik.http.routers.r-public.service=b\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n",
+  "chained": true
+ },
+ {
+  "stack": "explicit",
+  "router": "r",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.r-public.rule=(Host(`x.example.com`)) && (PathPrefix(`/x`))\n      - traefik.http.routers.r-public.priority=500\n      - traefik.http.routers.r-public.middlewares=strip-sso@docker\n      - traefik.http.routers.r-public.service=b\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n",
+  "chained": true
+ },
+ {
+  "stack": "explicit",
+  "router": "absent",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n",
+  "error": "routeur absent introuvable dans le compose.yaml de explicit (labels en liste attendus)",
+  "chained": false
+ },
+ {
+  "stack": "explicit",
+  "router": "absent",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n",
+  "error": "routeur absent introuvable dans le compose.yaml de explicit (labels en liste attendus)",
+  "chained": false
+ },
+ {
+  "stack": "explicit",
+  "router": "absent",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n",
+  "error": "routeur absent introuvable dans le compose.yaml de explicit (labels en liste attendus)",
+  "chained": false
+ },
+ {
+  "stack": "explicit",
+  "router": "absent",
+  "enabled": true,
+  "paths": [
+   "/x"
+  ],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.service=b\n      - traefik.http.routers.r.priority=10\n      - traefik.http.services.a.loadbalancer.server.port=1\n      - traefik.http.services.b.loadbalancer.server.port=2\n      - traefik.http.routers.other.rule=Host(`y.example.com`)\n",
+  "error": "routeur absent introuvable dans le compose.yaml de explicit (labels en liste attendus)",
+  "chained": false
+ },
+ {
+  "stack": "map-labels",
+  "router": "r",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      traefik.http.routers.r.rule: Host(`x.example.com`)\n",
+  "error": "routeur r introuvable dans le compose.yaml de map-labels (labels en liste attendus)",
+  "chained": false
+ },
+ {
+  "stack": "map-labels",
+  "router": "r",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  app:\n    labels:\n      traefik.http.routers.r.rule: Host(`x.example.com`)\n",
+  "error": "routeur r introuvable dans le compose.yaml de map-labels (labels en liste attendus)",
+  "chained": false
+ },
+ {
+  "stack": "map-labels",
+  "router": "r",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      traefik.http.routers.r.rule: Host(`x.example.com`)\n",
+  "error": "routeur r introuvable dans le compose.yaml de map-labels (labels en liste attendus)",
+  "chained": false
+ },
+ {
+  "stack": "map-labels",
+  "router": "r",
+  "enabled": true,
+  "paths": [
+   "/x"
+  ],
+  "input": "services:\n  app:\n    labels:\n      traefik.http.routers.r.rule: Host(`x.example.com`)\n",
+  "error": "routeur r introuvable dans le compose.yaml de map-labels (labels en liste attendus)",
+  "chained": false
+ },
+ {
+  "stack": "map-labels",
+  "router": "absent",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      traefik.http.routers.r.rule: Host(`x.example.com`)\n",
+  "error": "routeur absent introuvable dans le compose.yaml de map-labels (labels en liste attendus)",
+  "chained": false
+ },
+ {
+  "stack": "map-labels",
+  "router": "absent",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  app:\n    labels:\n      traefik.http.routers.r.rule: Host(`x.example.com`)\n",
+  "error": "routeur absent introuvable dans le compose.yaml de map-labels (labels en liste attendus)",
+  "chained": false
+ },
+ {
+  "stack": "map-labels",
+  "router": "absent",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      traefik.http.routers.r.rule: Host(`x.example.com`)\n",
+  "error": "routeur absent introuvable dans le compose.yaml de map-labels (labels en liste attendus)",
+  "chained": false
+ },
+ {
+  "stack": "map-labels",
+  "router": "absent",
+  "enabled": true,
+  "paths": [
+   "/x"
+  ],
+  "input": "services:\n  app:\n    labels:\n      traefik.http.routers.r.rule: Host(`x.example.com`)\n",
+  "error": "routeur absent introuvable dans le compose.yaml de map-labels (labels en liste attendus)",
+  "chained": false
+ },
+ {
+  "stack": "quoted",
+  "router": "r",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - \"traefik.http.routers.r.rule=Host(`x.example.com`)\"\n",
+  "error": "routeur r introuvable dans le compose.yaml de quoted (labels en liste attendus)",
+  "chained": false
+ },
+ {
+  "stack": "quoted",
+  "router": "r",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  app:\n    labels:\n      - \"traefik.http.routers.r.rule=Host(`x.example.com`)\"\n",
+  "error": "routeur r introuvable dans le compose.yaml de quoted (labels en liste attendus)",
+  "chained": false
+ },
+ {
+  "stack": "quoted",
+  "router": "r",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - \"traefik.http.routers.r.rule=Host(`x.example.com`)\"\n",
+  "error": "routeur r introuvable dans le compose.yaml de quoted (labels en liste attendus)",
+  "chained": false
+ },
+ {
+  "stack": "quoted",
+  "router": "r",
+  "enabled": true,
+  "paths": [
+   "/x"
+  ],
+  "input": "services:\n  app:\n    labels:\n      - \"traefik.http.routers.r.rule=Host(`x.example.com`)\"\n",
+  "error": "routeur r introuvable dans le compose.yaml de quoted (labels en liste attendus)",
+  "chained": false
+ },
+ {
+  "stack": "quoted",
+  "router": "absent",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - \"traefik.http.routers.r.rule=Host(`x.example.com`)\"\n",
+  "error": "routeur absent introuvable dans le compose.yaml de quoted (labels en liste attendus)",
+  "chained": false
+ },
+ {
+  "stack": "quoted",
+  "router": "absent",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  app:\n    labels:\n      - \"traefik.http.routers.r.rule=Host(`x.example.com`)\"\n",
+  "error": "routeur absent introuvable dans le compose.yaml de quoted (labels en liste attendus)",
+  "chained": false
+ },
+ {
+  "stack": "quoted",
+  "router": "absent",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - \"traefik.http.routers.r.rule=Host(`x.example.com`)\"\n",
+  "error": "routeur absent introuvable dans le compose.yaml de quoted (labels en liste attendus)",
+  "chained": false
+ },
+ {
+  "stack": "quoted",
+  "router": "absent",
+  "enabled": true,
+  "paths": [
+   "/x"
+  ],
+  "input": "services:\n  app:\n    labels:\n      - \"traefik.http.routers.r.rule=Host(`x.example.com`)\"\n",
+  "error": "routeur absent introuvable dans le compose.yaml de quoted (labels en liste attendus)",
+  "chained": false
+ },
+ {
+  "stack": "tabs-crlf",
+  "router": "r-1",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\r\n  app:\r\n    labels:\r\n        - traefik.http.routers.r-1.rule=Host(`x.example.com`)\r\n        - traefik.http.services.r-1.loadbalancer.server.port=8080\r\n",
+  "output": "services:\n  app:\n    labels:\n        - traefik.http.routers.r-1.rule=Host(`x.example.com`)\n        - traefik.http.routers.r-1.middlewares=sso@docker\n        - traefik.http.services.r-1.loadbalancer.server.port=8080\n",
+  "chained": false
+ },
+ {
+  "stack": "tabs-crlf",
+  "router": "r-1",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n        - traefik.http.routers.r-1.rule=Host(`x.example.com`)\n        - traefik.http.routers.r-1.middlewares=sso@docker\n        - traefik.http.services.r-1.loadbalancer.server.port=8080\n",
+  "output": "services:\n  app:\n    labels:\n        - traefik.http.routers.r-1.rule=Host(`x.example.com`)\n        - traefik.http.routers.r-1.middlewares=sso@docker\n        - traefik.http.services.r-1.loadbalancer.server.port=8080\n",
+  "chained": true
+ },
+ {
+  "stack": "tabs-crlf",
+  "router": "r-1",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  app:\n    labels:\n        - traefik.http.routers.r-1.rule=Host(`x.example.com`)\n        - traefik.http.routers.r-1.middlewares=sso@docker\n        - traefik.http.services.r-1.loadbalancer.server.port=8080\n",
+  "output": "services:\n  app:\n    labels:\n        - traefik.http.routers.r-1.rule=Host(`x.example.com`)\n        - traefik.http.routers.r-1.middlewares=sso@docker\n        # hub : chemins publics (sans connexion Discord)\n        - traefik.http.routers.r-1-public.rule=(Host(`x.example.com`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n        - traefik.http.routers.r-1-public.priority=500\n        - traefik.http.routers.r-1-public.middlewares=strip-sso@docker\n        - traefik.http.routers.r-1-public.service=r-1\n        - traefik.http.services.r-1.loadbalancer.server.port=8080\n",
+  "chained": true
+ },
+ {
+  "stack": "tabs-crlf",
+  "router": "r-1",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n        - traefik.http.routers.r-1.rule=Host(`x.example.com`)\n        - traefik.http.routers.r-1.middlewares=sso@docker\n        - traefik.http.services.r-1.loadbalancer.server.port=8080\n",
+  "output": "services:\n  app:\n    labels:\n        - traefik.http.routers.r-1.rule=Host(`x.example.com`)\n        - traefik.http.services.r-1.loadbalancer.server.port=8080\n",
+  "chained": true
+ },
+ {
+  "stack": "tabs-crlf",
+  "router": "r-1",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\r\n  app:\r\n    labels:\r\n        - traefik.http.routers.r-1.rule=Host(`x.example.com`)\r\n        - traefik.http.services.r-1.loadbalancer.server.port=8080\r\n",
+  "output": "services:\n  app:\n    labels:\n        - traefik.http.routers.r-1.rule=Host(`x.example.com`)\n        - traefik.http.routers.r-1.middlewares=sso@docker\n        # hub : chemins publics (sans connexion Discord)\n        - traefik.http.routers.r-1-public.rule=(Host(`x.example.com`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n        - traefik.http.routers.r-1-public.priority=500\n        - traefik.http.routers.r-1-public.middlewares=strip-sso@docker\n        - traefik.http.routers.r-1-public.service=r-1\n        - traefik.http.services.r-1.loadbalancer.server.port=8080\n",
+  "chained": false
+ },
+ {
+  "stack": "tabs-crlf",
+  "router": "r-1",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n        - traefik.http.routers.r-1.rule=Host(`x.example.com`)\n        - traefik.http.routers.r-1.middlewares=sso@docker\n        # hub : chemins publics (sans connexion Discord)\n        - traefik.http.routers.r-1-public.rule=(Host(`x.example.com`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n        - traefik.http.routers.r-1-public.priority=500\n        - traefik.http.routers.r-1-public.middlewares=strip-sso@docker\n        - traefik.http.routers.r-1-public.service=r-1\n        - traefik.http.services.r-1.loadbalancer.server.port=8080\n",
+  "output": "services:\n  app:\n    labels:\n        - traefik.http.routers.r-1.rule=Host(`x.example.com`)\n        - traefik.http.routers.r-1.middlewares=sso@docker\n        - traefik.http.services.r-1.loadbalancer.server.port=8080\n",
+  "chained": true
+ },
+ {
+  "stack": "tabs-crlf",
+  "router": "r-1",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  app:\n    labels:\n        - traefik.http.routers.r-1.rule=Host(`x.example.com`)\n        - traefik.http.routers.r-1.middlewares=sso@docker\n        # hub : chemins publics (sans connexion Discord)\n        - traefik.http.routers.r-1-public.rule=(Host(`x.example.com`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n        - traefik.http.routers.r-1-public.priority=500\n        - traefik.http.routers.r-1-public.middlewares=strip-sso@docker\n        - traefik.http.routers.r-1-public.service=r-1\n        - traefik.http.services.r-1.loadbalancer.server.port=8080\n",
+  "output": "services:\n  app:\n    labels:\n        - traefik.http.routers.r-1.rule=Host(`x.example.com`)\n        - traefik.http.routers.r-1.middlewares=sso@docker\n        # hub : chemins publics (sans connexion Discord)\n        - traefik.http.routers.r-1-public.rule=(Host(`x.example.com`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n        - traefik.http.routers.r-1-public.priority=500\n        - traefik.http.routers.r-1-public.middlewares=strip-sso@docker\n        - traefik.http.routers.r-1-public.service=r-1\n        - traefik.http.services.r-1.loadbalancer.server.port=8080\n",
+  "chained": true
+ },
+ {
+  "stack": "tabs-crlf",
+  "router": "r-1",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n        - traefik.http.routers.r-1.rule=Host(`x.example.com`)\n        - traefik.http.routers.r-1.middlewares=sso@docker\n        # hub : chemins publics (sans connexion Discord)\n        - traefik.http.routers.r-1-public.rule=(Host(`x.example.com`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n        - traefik.http.routers.r-1-public.priority=500\n        - traefik.http.routers.r-1-public.middlewares=strip-sso@docker\n        - traefik.http.routers.r-1-public.service=r-1\n        - traefik.http.services.r-1.loadbalancer.server.port=8080\n",
+  "output": "services:\n  app:\n    labels:\n        - traefik.http.routers.r-1.rule=Host(`x.example.com`)\n        - traefik.http.services.r-1.loadbalancer.server.port=8080\n",
+  "chained": true
+ },
+ {
+  "stack": "tabs-crlf",
+  "router": "r-1",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\r\n  app:\r\n    labels:\r\n        - traefik.http.routers.r-1.rule=Host(`x.example.com`)\r\n        - traefik.http.services.r-1.loadbalancer.server.port=8080\r\n",
+  "output": "services:\r\n  app:\r\n    labels:\r\n        - traefik.http.routers.r-1.rule=Host(`x.example.com`)\r\n        - traefik.http.services.r-1.loadbalancer.server.port=8080\r\n",
+  "chained": false
+ },
+ {
+  "stack": "tabs-crlf",
+  "router": "r-1",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\r\n  app:\r\n    labels:\r\n        - traefik.http.routers.r-1.rule=Host(`x.example.com`)\r\n        - traefik.http.services.r-1.loadbalancer.server.port=8080\r\n",
+  "output": "services:\n  app:\n    labels:\n        - traefik.http.routers.r-1.rule=Host(`x.example.com`)\n        - traefik.http.routers.r-1.middlewares=sso@docker\n        - traefik.http.services.r-1.loadbalancer.server.port=8080\n",
+  "chained": true
+ },
+ {
+  "stack": "tabs-crlf",
+  "router": "r-1",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\r\n  app:\r\n    labels:\r\n        - traefik.http.routers.r-1.rule=Host(`x.example.com`)\r\n        - traefik.http.services.r-1.loadbalancer.server.port=8080\r\n",
+  "output": "services:\n  app:\n    labels:\n        - traefik.http.routers.r-1.rule=Host(`x.example.com`)\n        - traefik.http.routers.r-1.middlewares=sso@docker\n        # hub : chemins publics (sans connexion Discord)\n        - traefik.http.routers.r-1-public.rule=(Host(`x.example.com`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n        - traefik.http.routers.r-1-public.priority=500\n        - traefik.http.routers.r-1-public.middlewares=strip-sso@docker\n        - traefik.http.routers.r-1-public.service=r-1\n        - traefik.http.services.r-1.loadbalancer.server.port=8080\n",
+  "chained": true
+ },
+ {
+  "stack": "tabs-crlf",
+  "router": "r-1",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\r\n  app:\r\n    labels:\r\n        - traefik.http.routers.r-1.rule=Host(`x.example.com`)\r\n        - traefik.http.services.r-1.loadbalancer.server.port=8080\r\n",
+  "output": "services:\r\n  app:\r\n    labels:\r\n        - traefik.http.routers.r-1.rule=Host(`x.example.com`)\r\n        - traefik.http.services.r-1.loadbalancer.server.port=8080\r\n",
+  "chained": true
+ },
+ {
+  "stack": "tabs-crlf",
+  "router": "r-1",
+  "enabled": true,
+  "paths": [
+   "/x"
+  ],
+  "input": "services:\r\n  app:\r\n    labels:\r\n        - traefik.http.routers.r-1.rule=Host(`x.example.com`)\r\n        - traefik.http.services.r-1.loadbalancer.server.port=8080\r\n",
+  "output": "services:\n  app:\n    labels:\n        - traefik.http.routers.r-1.rule=Host(`x.example.com`)\n        - traefik.http.routers.r-1.middlewares=sso@docker\n        # hub : chemins publics (sans connexion Discord)\n        - traefik.http.routers.r-1-public.rule=(Host(`x.example.com`)) && (PathPrefix(`/x`))\n        - traefik.http.routers.r-1-public.priority=500\n        - traefik.http.routers.r-1-public.middlewares=strip-sso@docker\n        - traefik.http.routers.r-1-public.service=r-1\n        - traefik.http.services.r-1.loadbalancer.server.port=8080\n",
+  "chained": false
+ },
+ {
+  "stack": "tabs-crlf",
+  "router": "r-1",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n        - traefik.http.routers.r-1.rule=Host(`x.example.com`)\n        - traefik.http.routers.r-1.middlewares=sso@docker\n        # hub : chemins publics (sans connexion Discord)\n        - traefik.http.routers.r-1-public.rule=(Host(`x.example.com`)) && (PathPrefix(`/x`))\n        - traefik.http.routers.r-1-public.priority=500\n        - traefik.http.routers.r-1-public.middlewares=strip-sso@docker\n        - traefik.http.routers.r-1-public.service=r-1\n        - traefik.http.services.r-1.loadbalancer.server.port=8080\n",
+  "output": "services:\n  app:\n    labels:\n        - traefik.http.routers.r-1.rule=Host(`x.example.com`)\n        - traefik.http.routers.r-1.middlewares=sso@docker\n        - traefik.http.services.r-1.loadbalancer.server.port=8080\n",
+  "chained": true
+ },
+ {
+  "stack": "tabs-crlf",
+  "router": "r-1",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  app:\n    labels:\n        - traefik.http.routers.r-1.rule=Host(`x.example.com`)\n        - traefik.http.routers.r-1.middlewares=sso@docker\n        # hub : chemins publics (sans connexion Discord)\n        - traefik.http.routers.r-1-public.rule=(Host(`x.example.com`)) && (PathPrefix(`/x`))\n        - traefik.http.routers.r-1-public.priority=500\n        - traefik.http.routers.r-1-public.middlewares=strip-sso@docker\n        - traefik.http.routers.r-1-public.service=r-1\n        - traefik.http.services.r-1.loadbalancer.server.port=8080\n",
+  "output": "services:\n  app:\n    labels:\n        - traefik.http.routers.r-1.rule=Host(`x.example.com`)\n        - traefik.http.routers.r-1.middlewares=sso@docker\n        # hub : chemins publics (sans connexion Discord)\n        - traefik.http.routers.r-1-public.rule=(Host(`x.example.com`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n        - traefik.http.routers.r-1-public.priority=500\n        - traefik.http.routers.r-1-public.middlewares=strip-sso@docker\n        - traefik.http.routers.r-1-public.service=r-1\n        - traefik.http.services.r-1.loadbalancer.server.port=8080\n",
+  "chained": true
+ },
+ {
+  "stack": "tabs-crlf",
+  "router": "r-1",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n        - traefik.http.routers.r-1.rule=Host(`x.example.com`)\n        - traefik.http.routers.r-1.middlewares=sso@docker\n        # hub : chemins publics (sans connexion Discord)\n        - traefik.http.routers.r-1-public.rule=(Host(`x.example.com`)) && (PathPrefix(`/x`))\n        - traefik.http.routers.r-1-public.priority=500\n        - traefik.http.routers.r-1-public.middlewares=strip-sso@docker\n        - traefik.http.routers.r-1-public.service=r-1\n        - traefik.http.services.r-1.loadbalancer.server.port=8080\n",
+  "output": "services:\n  app:\n    labels:\n        - traefik.http.routers.r-1.rule=Host(`x.example.com`)\n        - traefik.http.services.r-1.loadbalancer.server.port=8080\n",
+  "chained": true
+ },
+ {
+  "stack": "tabs-crlf",
+  "router": "absent",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\r\n  app:\r\n    labels:\r\n        - traefik.http.routers.r-1.rule=Host(`x.example.com`)\r\n        - traefik.http.services.r-1.loadbalancer.server.port=8080\r\n",
+  "error": "routeur absent introuvable dans le compose.yaml de tabs-crlf (labels en liste attendus)",
+  "chained": false
+ },
+ {
+  "stack": "tabs-crlf",
+  "router": "absent",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\r\n  app:\r\n    labels:\r\n        - traefik.http.routers.r-1.rule=Host(`x.example.com`)\r\n        - traefik.http.services.r-1.loadbalancer.server.port=8080\r\n",
+  "error": "routeur absent introuvable dans le compose.yaml de tabs-crlf (labels en liste attendus)",
+  "chained": false
+ },
+ {
+  "stack": "tabs-crlf",
+  "router": "absent",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\r\n  app:\r\n    labels:\r\n        - traefik.http.routers.r-1.rule=Host(`x.example.com`)\r\n        - traefik.http.services.r-1.loadbalancer.server.port=8080\r\n",
+  "error": "routeur absent introuvable dans le compose.yaml de tabs-crlf (labels en liste attendus)",
+  "chained": false
+ },
+ {
+  "stack": "tabs-crlf",
+  "router": "absent",
+  "enabled": true,
+  "paths": [
+   "/x"
+  ],
+  "input": "services:\r\n  app:\r\n    labels:\r\n        - traefik.http.routers.r-1.rule=Host(`x.example.com`)\r\n        - traefik.http.services.r-1.loadbalancer.server.port=8080\r\n",
+  "error": "routeur absent introuvable dans le compose.yaml de tabs-crlf (labels en liste attendus)",
+  "chained": false
+ },
+ {
+  "stack": "only-sso",
+  "router": "r",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.services.s.loadbalancer.server.port=1\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.services.s.loadbalancer.server.port=1\n",
+  "chained": false
+ },
+ {
+  "stack": "only-sso",
+  "router": "r",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.services.s.loadbalancer.server.port=1\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.services.s.loadbalancer.server.port=1\n",
+  "chained": true
+ },
+ {
+  "stack": "only-sso",
+  "router": "r",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.services.s.loadbalancer.server.port=1\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.r-public.rule=(Host(`x.example.com`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n      - traefik.http.routers.r-public.priority=500\n      - traefik.http.routers.r-public.middlewares=strip-sso@docker\n      - traefik.http.routers.r-public.service=s\n      - traefik.http.services.s.loadbalancer.server.port=1\n",
+  "chained": true
+ },
+ {
+  "stack": "only-sso",
+  "router": "r",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.services.s.loadbalancer.server.port=1\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.services.s.loadbalancer.server.port=1\n",
+  "chained": true
+ },
+ {
+  "stack": "only-sso",
+  "router": "r",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.services.s.loadbalancer.server.port=1\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.r-public.rule=(Host(`x.example.com`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n      - traefik.http.routers.r-public.priority=500\n      - traefik.http.routers.r-public.middlewares=strip-sso@docker\n      - traefik.http.routers.r-public.service=s\n      - traefik.http.services.s.loadbalancer.server.port=1\n",
+  "chained": false
+ },
+ {
+  "stack": "only-sso",
+  "router": "r",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.r-public.rule=(Host(`x.example.com`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n      - traefik.http.routers.r-public.priority=500\n      - traefik.http.routers.r-public.middlewares=strip-sso@docker\n      - traefik.http.routers.r-public.service=s\n      - traefik.http.services.s.loadbalancer.server.port=1\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.services.s.loadbalancer.server.port=1\n",
+  "chained": true
+ },
+ {
+  "stack": "only-sso",
+  "router": "r",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.r-public.rule=(Host(`x.example.com`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n      - traefik.http.routers.r-public.priority=500\n      - traefik.http.routers.r-public.middlewares=strip-sso@docker\n      - traefik.http.routers.r-public.service=s\n      - traefik.http.services.s.loadbalancer.server.port=1\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.r-public.rule=(Host(`x.example.com`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n      - traefik.http.routers.r-public.priority=500\n      - traefik.http.routers.r-public.middlewares=strip-sso@docker\n      - traefik.http.routers.r-public.service=s\n      - traefik.http.services.s.loadbalancer.server.port=1\n",
+  "chained": true
+ },
+ {
+  "stack": "only-sso",
+  "router": "r",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.r-public.rule=(Host(`x.example.com`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n      - traefik.http.routers.r-public.priority=500\n      - traefik.http.routers.r-public.middlewares=strip-sso@docker\n      - traefik.http.routers.r-public.service=s\n      - traefik.http.services.s.loadbalancer.server.port=1\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.services.s.loadbalancer.server.port=1\n",
+  "chained": true
+ },
+ {
+  "stack": "only-sso",
+  "router": "r",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.services.s.loadbalancer.server.port=1\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.services.s.loadbalancer.server.port=1\n",
+  "chained": false
+ },
+ {
+  "stack": "only-sso",
+  "router": "r",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.services.s.loadbalancer.server.port=1\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.services.s.loadbalancer.server.port=1\n",
+  "chained": true
+ },
+ {
+  "stack": "only-sso",
+  "router": "r",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.services.s.loadbalancer.server.port=1\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.r-public.rule=(Host(`x.example.com`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n      - traefik.http.routers.r-public.priority=500\n      - traefik.http.routers.r-public.middlewares=strip-sso@docker\n      - traefik.http.routers.r-public.service=s\n      - traefik.http.services.s.loadbalancer.server.port=1\n",
+  "chained": true
+ },
+ {
+  "stack": "only-sso",
+  "router": "r",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.services.s.loadbalancer.server.port=1\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.services.s.loadbalancer.server.port=1\n",
+  "chained": true
+ },
+ {
+  "stack": "only-sso",
+  "router": "r",
+  "enabled": true,
+  "paths": [
+   "/x"
+  ],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.services.s.loadbalancer.server.port=1\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.r-public.rule=(Host(`x.example.com`)) && (PathPrefix(`/x`))\n      - traefik.http.routers.r-public.priority=500\n      - traefik.http.routers.r-public.middlewares=strip-sso@docker\n      - traefik.http.routers.r-public.service=s\n      - traefik.http.services.s.loadbalancer.server.port=1\n",
+  "chained": false
+ },
+ {
+  "stack": "only-sso",
+  "router": "r",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.r-public.rule=(Host(`x.example.com`)) && (PathPrefix(`/x`))\n      - traefik.http.routers.r-public.priority=500\n      - traefik.http.routers.r-public.middlewares=strip-sso@docker\n      - traefik.http.routers.r-public.service=s\n      - traefik.http.services.s.loadbalancer.server.port=1\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.services.s.loadbalancer.server.port=1\n",
+  "chained": true
+ },
+ {
+  "stack": "only-sso",
+  "router": "r",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.r-public.rule=(Host(`x.example.com`)) && (PathPrefix(`/x`))\n      - traefik.http.routers.r-public.priority=500\n      - traefik.http.routers.r-public.middlewares=strip-sso@docker\n      - traefik.http.routers.r-public.service=s\n      - traefik.http.services.s.loadbalancer.server.port=1\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.r-public.rule=(Host(`x.example.com`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n      - traefik.http.routers.r-public.priority=500\n      - traefik.http.routers.r-public.middlewares=strip-sso@docker\n      - traefik.http.routers.r-public.service=s\n      - traefik.http.services.s.loadbalancer.server.port=1\n",
+  "chained": true
+ },
+ {
+  "stack": "only-sso",
+  "router": "r",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.r-public.rule=(Host(`x.example.com`)) && (PathPrefix(`/x`))\n      - traefik.http.routers.r-public.priority=500\n      - traefik.http.routers.r-public.middlewares=strip-sso@docker\n      - traefik.http.routers.r-public.service=s\n      - traefik.http.services.s.loadbalancer.server.port=1\n",
+  "output": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.services.s.loadbalancer.server.port=1\n",
+  "chained": true
+ },
+ {
+  "stack": "only-sso",
+  "router": "absent",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.services.s.loadbalancer.server.port=1\n",
+  "error": "routeur absent introuvable dans le compose.yaml de only-sso (labels en liste attendus)",
+  "chained": false
+ },
+ {
+  "stack": "only-sso",
+  "router": "absent",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.services.s.loadbalancer.server.port=1\n",
+  "error": "routeur absent introuvable dans le compose.yaml de only-sso (labels en liste attendus)",
+  "chained": false
+ },
+ {
+  "stack": "only-sso",
+  "router": "absent",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.services.s.loadbalancer.server.port=1\n",
+  "error": "routeur absent introuvable dans le compose.yaml de only-sso (labels en liste attendus)",
+  "chained": false
+ },
+ {
+  "stack": "only-sso",
+  "router": "absent",
+  "enabled": true,
+  "paths": [
+   "/x"
+  ],
+  "input": "services:\n  app:\n    labels:\n      - traefik.http.routers.r.rule=Host(`x.example.com`)\n      - traefik.http.routers.r.middlewares=sso@docker\n      - traefik.http.services.s.loadbalancer.server.port=1\n",
+  "error": "routeur absent introuvable dans le compose.yaml de only-sso (labels en liste attendus)",
+  "chained": false
+ },
+ {
+  "stack": "two-routers",
+  "router": "a",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n  db:\n    image: postgres:17\n",
+  "output": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=sso@docker,gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n  db:\n    image: postgres:17\n",
+  "chained": false
+ },
+ {
+  "stack": "two-routers",
+  "router": "a",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=sso@docker,gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n  db:\n    image: postgres:17\n",
+  "output": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=sso@docker,gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n  db:\n    image: postgres:17\n",
+  "chained": true
+ },
+ {
+  "stack": "two-routers",
+  "router": "a",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=sso@docker,gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n  db:\n    image: postgres:17\n",
+  "output": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=sso@docker,gzip\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.a-public.rule=(Host(`a.example.com`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n      - traefik.http.routers.a-public.priority=500\n      - traefik.http.routers.a-public.middlewares=strip-sso@docker\n      - traefik.http.routers.a-public.service=s\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n  db:\n    image: postgres:17\n",
+  "chained": true
+ },
+ {
+  "stack": "two-routers",
+  "router": "a",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=sso@docker,gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n  db:\n    image: postgres:17\n",
+  "output": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n  db:\n    image: postgres:17\n",
+  "chained": true
+ },
+ {
+  "stack": "two-routers",
+  "router": "a",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n  db:\n    image: postgres:17\n",
+  "output": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=sso@docker,gzip\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.a-public.rule=(Host(`a.example.com`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n      - traefik.http.routers.a-public.priority=500\n      - traefik.http.routers.a-public.middlewares=strip-sso@docker\n      - traefik.http.routers.a-public.service=s\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n  db:\n    image: postgres:17\n",
+  "chained": false
+ },
+ {
+  "stack": "two-routers",
+  "router": "a",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=sso@docker,gzip\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.a-public.rule=(Host(`a.example.com`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n      - traefik.http.routers.a-public.priority=500\n      - traefik.http.routers.a-public.middlewares=strip-sso@docker\n      - traefik.http.routers.a-public.service=s\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n  db:\n    image: postgres:17\n",
+  "output": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=sso@docker,gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n  db:\n    image: postgres:17\n",
+  "chained": true
+ },
+ {
+  "stack": "two-routers",
+  "router": "a",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=sso@docker,gzip\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.a-public.rule=(Host(`a.example.com`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n      - traefik.http.routers.a-public.priority=500\n      - traefik.http.routers.a-public.middlewares=strip-sso@docker\n      - traefik.http.routers.a-public.service=s\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n  db:\n    image: postgres:17\n",
+  "output": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=sso@docker,gzip\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.a-public.rule=(Host(`a.example.com`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n      - traefik.http.routers.a-public.priority=500\n      - traefik.http.routers.a-public.middlewares=strip-sso@docker\n      - traefik.http.routers.a-public.service=s\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n  db:\n    image: postgres:17\n",
+  "chained": true
+ },
+ {
+  "stack": "two-routers",
+  "router": "a",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=sso@docker,gzip\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.a-public.rule=(Host(`a.example.com`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n      - traefik.http.routers.a-public.priority=500\n      - traefik.http.routers.a-public.middlewares=strip-sso@docker\n      - traefik.http.routers.a-public.service=s\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n  db:\n    image: postgres:17\n",
+  "output": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n  db:\n    image: postgres:17\n",
+  "chained": true
+ },
+ {
+  "stack": "two-routers",
+  "router": "a",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n  db:\n    image: postgres:17\n",
+  "output": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n  db:\n    image: postgres:17\n",
+  "chained": false
+ },
+ {
+  "stack": "two-routers",
+  "router": "a",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n  db:\n    image: postgres:17\n",
+  "output": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=sso@docker,gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n  db:\n    image: postgres:17\n",
+  "chained": true
+ },
+ {
+  "stack": "two-routers",
+  "router": "a",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n  db:\n    image: postgres:17\n",
+  "output": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=sso@docker,gzip\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.a-public.rule=(Host(`a.example.com`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n      - traefik.http.routers.a-public.priority=500\n      - traefik.http.routers.a-public.middlewares=strip-sso@docker\n      - traefik.http.routers.a-public.service=s\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n  db:\n    image: postgres:17\n",
+  "chained": true
+ },
+ {
+  "stack": "two-routers",
+  "router": "a",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n  db:\n    image: postgres:17\n",
+  "output": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n  db:\n    image: postgres:17\n",
+  "chained": true
+ },
+ {
+  "stack": "two-routers",
+  "router": "a",
+  "enabled": true,
+  "paths": [
+   "/x"
+  ],
+  "input": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n  db:\n    image: postgres:17\n",
+  "output": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=sso@docker,gzip\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.a-public.rule=(Host(`a.example.com`)) && (PathPrefix(`/x`))\n      - traefik.http.routers.a-public.priority=500\n      - traefik.http.routers.a-public.middlewares=strip-sso@docker\n      - traefik.http.routers.a-public.service=s\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n  db:\n    image: postgres:17\n",
+  "chained": false
+ },
+ {
+  "stack": "two-routers",
+  "router": "a",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=sso@docker,gzip\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.a-public.rule=(Host(`a.example.com`)) && (PathPrefix(`/x`))\n      - traefik.http.routers.a-public.priority=500\n      - traefik.http.routers.a-public.middlewares=strip-sso@docker\n      - traefik.http.routers.a-public.service=s\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n  db:\n    image: postgres:17\n",
+  "output": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=sso@docker,gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n  db:\n    image: postgres:17\n",
+  "chained": true
+ },
+ {
+  "stack": "two-routers",
+  "router": "a",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=sso@docker,gzip\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.a-public.rule=(Host(`a.example.com`)) && (PathPrefix(`/x`))\n      - traefik.http.routers.a-public.priority=500\n      - traefik.http.routers.a-public.middlewares=strip-sso@docker\n      - traefik.http.routers.a-public.service=s\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n  db:\n    image: postgres:17\n",
+  "output": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=sso@docker,gzip\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.a-public.rule=(Host(`a.example.com`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n      - traefik.http.routers.a-public.priority=500\n      - traefik.http.routers.a-public.middlewares=strip-sso@docker\n      - traefik.http.routers.a-public.service=s\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n  db:\n    image: postgres:17\n",
+  "chained": true
+ },
+ {
+  "stack": "two-routers",
+  "router": "a",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=sso@docker,gzip\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.a-public.rule=(Host(`a.example.com`)) && (PathPrefix(`/x`))\n      - traefik.http.routers.a-public.priority=500\n      - traefik.http.routers.a-public.middlewares=strip-sso@docker\n      - traefik.http.routers.a-public.service=s\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n  db:\n    image: postgres:17\n",
+  "output": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n  db:\n    image: postgres:17\n",
+  "chained": true
+ },
+ {
+  "stack": "two-routers",
+  "router": "b",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n  db:\n    image: postgres:17\n",
+  "output": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n  db:\n    image: postgres:17\n",
+  "chained": false
+ },
+ {
+  "stack": "two-routers",
+  "router": "b",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n  db:\n    image: postgres:17\n",
+  "output": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n  db:\n    image: postgres:17\n",
+  "chained": true
+ },
+ {
+  "stack": "two-routers",
+  "router": "b",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n  db:\n    image: postgres:17\n",
+  "output": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.b-public.rule=(Host(`b.example.com`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n      - traefik.http.routers.b-public.priority=500\n      - traefik.http.routers.b-public.middlewares=strip-sso@docker\n      - traefik.http.routers.b-public.service=s\n  db:\n    image: postgres:17\n",
+  "chained": true
+ },
+ {
+  "stack": "two-routers",
+  "router": "b",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n  db:\n    image: postgres:17\n",
+  "output": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=gzip\n  db:\n    image: postgres:17\n",
+  "chained": true
+ },
+ {
+  "stack": "two-routers",
+  "router": "b",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n  db:\n    image: postgres:17\n",
+  "output": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.b-public.rule=(Host(`b.example.com`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n      - traefik.http.routers.b-public.priority=500\n      - traefik.http.routers.b-public.middlewares=strip-sso@docker\n      - traefik.http.routers.b-public.service=s\n  db:\n    image: postgres:17\n",
+  "chained": false
+ },
+ {
+  "stack": "two-routers",
+  "router": "b",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.b-public.rule=(Host(`b.example.com`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n      - traefik.http.routers.b-public.priority=500\n      - traefik.http.routers.b-public.middlewares=strip-sso@docker\n      - traefik.http.routers.b-public.service=s\n  db:\n    image: postgres:17\n",
+  "output": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n  db:\n    image: postgres:17\n",
+  "chained": true
+ },
+ {
+  "stack": "two-routers",
+  "router": "b",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.b-public.rule=(Host(`b.example.com`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n      - traefik.http.routers.b-public.priority=500\n      - traefik.http.routers.b-public.middlewares=strip-sso@docker\n      - traefik.http.routers.b-public.service=s\n  db:\n    image: postgres:17\n",
+  "output": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.b-public.rule=(Host(`b.example.com`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n      - traefik.http.routers.b-public.priority=500\n      - traefik.http.routers.b-public.middlewares=strip-sso@docker\n      - traefik.http.routers.b-public.service=s\n  db:\n    image: postgres:17\n",
+  "chained": true
+ },
+ {
+  "stack": "two-routers",
+  "router": "b",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.b-public.rule=(Host(`b.example.com`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n      - traefik.http.routers.b-public.priority=500\n      - traefik.http.routers.b-public.middlewares=strip-sso@docker\n      - traefik.http.routers.b-public.service=s\n  db:\n    image: postgres:17\n",
+  "output": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=gzip\n  db:\n    image: postgres:17\n",
+  "chained": true
+ },
+ {
+  "stack": "two-routers",
+  "router": "b",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n  db:\n    image: postgres:17\n",
+  "output": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=gzip\n  db:\n    image: postgres:17\n",
+  "chained": false
+ },
+ {
+  "stack": "two-routers",
+  "router": "b",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=gzip\n  db:\n    image: postgres:17\n",
+  "output": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n  db:\n    image: postgres:17\n",
+  "chained": true
+ },
+ {
+  "stack": "two-routers",
+  "router": "b",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=gzip\n  db:\n    image: postgres:17\n",
+  "output": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.b-public.rule=(Host(`b.example.com`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n      - traefik.http.routers.b-public.priority=500\n      - traefik.http.routers.b-public.middlewares=strip-sso@docker\n      - traefik.http.routers.b-public.service=s\n  db:\n    image: postgres:17\n",
+  "chained": true
+ },
+ {
+  "stack": "two-routers",
+  "router": "b",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=gzip\n  db:\n    image: postgres:17\n",
+  "output": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=gzip\n  db:\n    image: postgres:17\n",
+  "chained": true
+ },
+ {
+  "stack": "two-routers",
+  "router": "b",
+  "enabled": true,
+  "paths": [
+   "/x"
+  ],
+  "input": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n  db:\n    image: postgres:17\n",
+  "output": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.b-public.rule=(Host(`b.example.com`)) && (PathPrefix(`/x`))\n      - traefik.http.routers.b-public.priority=500\n      - traefik.http.routers.b-public.middlewares=strip-sso@docker\n      - traefik.http.routers.b-public.service=s\n  db:\n    image: postgres:17\n",
+  "chained": false
+ },
+ {
+  "stack": "two-routers",
+  "router": "b",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.b-public.rule=(Host(`b.example.com`)) && (PathPrefix(`/x`))\n      - traefik.http.routers.b-public.priority=500\n      - traefik.http.routers.b-public.middlewares=strip-sso@docker\n      - traefik.http.routers.b-public.service=s\n  db:\n    image: postgres:17\n",
+  "output": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n  db:\n    image: postgres:17\n",
+  "chained": true
+ },
+ {
+  "stack": "two-routers",
+  "router": "b",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.b-public.rule=(Host(`b.example.com`)) && (PathPrefix(`/x`))\n      - traefik.http.routers.b-public.priority=500\n      - traefik.http.routers.b-public.middlewares=strip-sso@docker\n      - traefik.http.routers.b-public.service=s\n  db:\n    image: postgres:17\n",
+  "output": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.b-public.rule=(Host(`b.example.com`)) && (PathPrefix(`/api/public`) || PathPrefix(`/health`))\n      - traefik.http.routers.b-public.priority=500\n      - traefik.http.routers.b-public.middlewares=strip-sso@docker\n      - traefik.http.routers.b-public.service=s\n  db:\n    image: postgres:17\n",
+  "chained": true
+ },
+ {
+  "stack": "two-routers",
+  "router": "b",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n      # hub : chemins publics (sans connexion Discord)\n      - traefik.http.routers.b-public.rule=(Host(`b.example.com`)) && (PathPrefix(`/x`))\n      - traefik.http.routers.b-public.priority=500\n      - traefik.http.routers.b-public.middlewares=strip-sso@docker\n      - traefik.http.routers.b-public.service=s\n  db:\n    image: postgres:17\n",
+  "output": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=gzip\n  db:\n    image: postgres:17\n",
+  "chained": true
+ },
+ {
+  "stack": "two-routers",
+  "router": "absent",
+  "enabled": true,
+  "paths": [],
+  "input": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n  db:\n    image: postgres:17\n",
+  "error": "routeur absent introuvable dans le compose.yaml de two-routers (labels en liste attendus)",
+  "chained": false
+ },
+ {
+  "stack": "two-routers",
+  "router": "absent",
+  "enabled": true,
+  "paths": [
+   "/api/public",
+   "  /health  ",
+   ""
+  ],
+  "input": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n  db:\n    image: postgres:17\n",
+  "error": "routeur absent introuvable dans le compose.yaml de two-routers (labels en liste attendus)",
+  "chained": false
+ },
+ {
+  "stack": "two-routers",
+  "router": "absent",
+  "enabled": false,
+  "paths": [],
+  "input": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n  db:\n    image: postgres:17\n",
+  "error": "routeur absent introuvable dans le compose.yaml de two-routers (labels en liste attendus)",
+  "chained": false
+ },
+ {
+  "stack": "two-routers",
+  "router": "absent",
+  "enabled": true,
+  "paths": [
+   "/x"
+  ],
+  "input": "services:\n  web:\n    labels:\n      - traefik.http.routers.a.rule=Host(`a.example.com`)\n      - traefik.http.routers.b.rule=Host(`b.example.com`)\n      - traefik.http.routers.a.middlewares=gzip\n      - traefik.http.services.s.loadbalancer.server.port=1\n      - traefik.http.routers.b.middlewares=sso@docker,gzip\n  db:\n    image: postgres:17\n",
+  "error": "routeur absent introuvable dans le compose.yaml de two-routers (labels en liste attendus)",
+  "chained": false
+ }
+]

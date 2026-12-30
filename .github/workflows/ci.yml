@@ -1,0 +1,259 @@
+name: CI
+
+# Pull request: tests and audit, without any secret.
+# main and version tags (v1.2.3): the same, then the image on GitHub's registry for amd64 and arm64.
+# Version tags: also a GitHub release with the host agent's binaries.
+# A fork needs no setting: its image goes to its own registry, and nothing is deployed.
+on:
+  push:
+    branches: [main]
+    tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
+    # Documentation alone: no new image (a tag always runs)
+    paths-ignore: ["**.md", "docs/**", "LICENSE"]
+  pull_request:
+  workflow_dispatch:
+
+# Nothing by default: each job asks for what it needs
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # A newer commit replaces the run of a pull request, never a publication
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      # The SPA is embedded in the binary (rust-embed): built before the Rust tests
+      - run: npm ci --prefix web --no-audit --no-fund && npm --prefix web run build
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked
+
+  kit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compose files
+        env:
+          MAIL_API_SECRET: only-to-check-the-syntax-0123456789
+          HUB_AGENT_TOKEN: only-to-check-the-syntax
+          TRAEFIK_CERTRESOLVER: letsencrypt
+        run: |
+          cp .env.example .env
+          docker compose config -q
+          for part in traefik cdn mail agent; do
+            docker compose -f compose.yaml -f "compose.$part.yaml" config -q
+          done
+      - name: Scripts
+        run: shellcheck scripts/*.sh scripts/demo/*.sh
+
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+      - run: cargo audit
+      - run: npm audit --prefix web --omit=dev --audit-level=high
+
+  # One image per architecture, each on a machine of that architecture: compiling under emulation would take hours
+  image:
+    needs: [test, kit, audit]
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref_type == 'tag')
+    strategy:
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-latest }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # Registries only accept lowercase names
+      - run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+      - uses: docker/metadata-action@v5
+        id: meta
+        with:
+          images: ${{ env.IMAGE }}
+      # Pushed without a tag: `publish` gives the tags once both architectures are there
+      - uses: docker/build-push-action@v6
+        id: build
+        with:
+          context: .
+          platforms: linux/${{ matrix.arch }}
+          labels: ${{ steps.meta.outputs.labels }}
+          outputs: type=image,name=${{ env.IMAGE }},name-canonical=true,push-by-digest=true,push=true
+          cache-from: type=gha,scope=${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.arch }}
+      - env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: mkdir digests && touch "digests/${DIGEST#sha256:}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: digest-${{ matrix.arch }}
+          path: digests/*
+          retention-days: 1
+
+  publish:
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: digests
+          pattern: digest-*
+          merge-multiple: true
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # main: latest and sha-<commit>. v1.2.3: 1.2.3 and sha-<commit>
+      - uses: docker/metadata-action@v5
+        id: meta
+        with:
+          images: ghcr.io/${{ github.repository }}
+          flavor: latest=false
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=semver,pattern={{version}}
+            type=sha,format=long
+        env:
+          DOCKER_METADATA_ANNOTATIONS_LEVELS: index
+      - name: Tag the image of both architectures
+        env:
+          IMAGE: ghcr.io/${{ github.repository }}
+        working-directory: digests
+        run: |
+          tags=$(jq -r '.tags | map("--tag " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON")
+          # shellcheck disable=SC2046,SC2086
+          docker buildx imagetools create $tags $(printf "${IMAGE,,}@sha256:%s " *)
+
+  # Static binary: runs on any Linux distribution
+  agent:
+    needs: [test, kit, audit]
+    if: github.event_name != 'pull_request' && github.ref_type == 'tag'
+    strategy:
+      matrix:
+        include:
+          - { arch: amd64, target: x86_64-unknown-linux-musl, runner: ubuntu-latest }
+          - { arch: arm64, target: aarch64-unknown-linux-musl, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - run: sudo apt-get update -q && sudo apt-get install -qy musl-tools
+      - run: cargo build --release --locked -p hub-agent --target ${{ matrix.target }}
+      - name: Archive
+        env:
+          FILE: hub-agent-linux-${{ matrix.arch }}.tar.gz
+          BIN: target/${{ matrix.target }}/release/hub-agent
+        run: |
+          "$BIN" --help > /dev/null
+          mkdir out
+          cp "$BIN" agent/hub-agent.service agent/README.md LICENSE out/
+          tar -czf "$FILE" --owner=0 --group=0 -C out .
+          sha256sum "$FILE" > "$FILE.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agent-${{ matrix.arch }}
+          path: hub-agent-linux-*
+          retention-days: 1
+
+  release:
+    needs: [publish, agent]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+          pattern: agent-*
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          pre=()
+          case $TAG in *-*) pre=(--prerelease) ;; esac
+          gh release create "$TAG" files/* --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes "${pre[@]}"
+
+  # Off unless the repository variable DEPLOY_ENABLED is `true`. Asks a server to pull the new image: the SSH key should
+  # only be allowed to run one deployment script there, which receives the name of the stack.
+  deploy:
+    needs: publish
+    if: vars.DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions: {}
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    steps:
+      - name: Deploy over SSH
+        env:
+          KEY: ${{ secrets.VPS_SSH_PRIVATE_KEY }}
+          KNOWN_HOSTS: ${{ secrets.VPS_SSH_KNOWN_HOSTS }}
+          HOST: ${{ secrets.VPS_SSH_HOST }}
+          PORT: ${{ secrets.VPS_SSH_PORT }}
+          USER_: ${{ secrets.VPS_SSH_USER }}
+          STACK: ${{ vars.DEPLOY_STACK || 'hub' }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          printf '%s' "$KEY" | base64 --decode > ~/.ssh/id_deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/id_deploy ~/.ssh/known_hosts
+          ssh -i ~/.ssh/id_deploy -o BatchMode=yes -o StrictHostKeyChecking=yes -p "${PORT:-22}" "${USER_}@${HOST}" "$STACK"

@@ -1,0 +1,31 @@
+<!doctype html>
+<!-- `lang`, the title and the hub-data comment are replaced by the server (server/src/spa.rs) -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Hub</title>
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#16161f" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fbfbfd" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <!-- Thème avant le premier rendu (comme le script de next-themes) : sombre par défaut -->
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem("theme") || "dark";
+          var r = t === "system" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : t;
+          var d = document.documentElement;
+          d.classList.remove("light", "dark");
+          d.classList.add(r);
+          d.style.colorScheme = r;
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="min-h-dvh font-sans">
+    <div id="root"></div>
+    <!--hub-data-->
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

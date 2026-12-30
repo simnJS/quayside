@@ -1,0 +1,48 @@
+[package]
+name = "hub"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Self-hosted portal: embedded SPA, OIDC sign-in, administration, CDN"
+
+[dependencies]
+anyhow = "1"
+aws-lc-rs = "1"
+axum = { version = "0.8", features = ["macros", "multipart"] }
+base64 = "0.22"
+bytes = "1"
+# Lecteur réseau du CDN (WebDAV) : système de fichiers fourni par le hub (dav.rs), pas de localfs/memfs
+dav-server = { version = "0.11", default-features = false }
+futures-util = "0.3"
+http-body-util = "0.1"
+# Serveur mail (`hub mail …`), même image, son propre conteneur
+hub-mail = { path = "../mail" }
+hub-proxy = { path = "../proxy" }
+hyper = { version = "1", features = ["client", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+# Serveur d'identité intégré (IDP_ISSUER), sauf serveur d'identité séparé (boot.rs)
+idp = { path = "../idp" }
+jsonwebtoken = { version = "11", default-features = false, features = ["aws_lc_rs"] }
+libc = "0.2"
+mime_guess = "2"
+percent-encoding = "2"
+pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
+regex = "1"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "stream"] }
+rusqlite = { version = "0.40", features = ["bundled"] }
+rust-embed = "8"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+time = { version = "0.3", features = ["formatting", "parsing", "macros"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "fs", "io-util", "process", "signal", "sync", "time"] }
+tokio-util = { version = "0.7", features = ["io"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+url = "2"
+
+[dev-dependencies]
+jsonwebtoken = { version = "11", default-features = false, features = ["aws_lc_rs", "use_pem"] }
+tower = { version = "0.5", features = ["util"] }
