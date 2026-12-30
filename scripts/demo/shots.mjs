@@ -12,7 +12,7 @@ const SHOTS = {
   home: { path: "/" },
   services: { path: "/admin/services" },
   stacks: { path: "/admin/stacks" },
-  stack: { path: "/admin/stacks/wiki", act: (p) => p.getByText("compose.yaml", { exact: true }).first().click() },
+  stack: { path: "/admin/stacks/wiki", act: (p) => p.getByRole("tab", { name: "compose.yaml" }).click() },
   // Through the tab: its data then comes from /api/page, corrected in `invented`
   monitoring: { path: "/admin/users", act: (p) => p.getByRole("link", { name: "Monitoring" }).click() },
   users: { path: "/admin/users" },
@@ -28,14 +28,22 @@ function invented() {
   const real = window.fetch;
   window.fetch = async (input, init) => {
     const url = String(input?.url ?? input);
-    if (url.includes("/api/action/metrics")) return new Promise(() => {});
+    if (url.includes("/api/action/metricsSnapshot")) return new Promise(() => {});
     const response = await real(input, init);
-    if (!/\/api\/page\?.*monitoring/.test(url)) return response;
+    const page = /\/api\/page\?.*monitoring/.test(url);
+    if (!page && !url.includes("/api/action/metricsSeries")) return response;
     const body = await response.json();
-    const { initialSeries: series, initialSnapshot: now } = body.data;
     const GiB = 2 ** 30;
-    const total = series.columns.indexOf("mem_total");
-    series.rows = series.rows.filter((r) => r[total] === 8 * GiB);
+    const machine = (series) => {
+      const total = series.columns.indexOf("mem_total");
+      if (total >= 0) series.rows = series.rows.filter((r) => r[total] === 8 * GiB);
+    };
+    if (!page) {
+      machine(body);
+      return Response.json(body);
+    }
+    const { initialSeries, initialSnapshot: now } = body.data;
+    machine(initialSeries);
     now.cores = 4;
     Object.assign(now.host, { cpu: 9.4, load1: 0.62, mem_used: 2.3 * GiB, mem_total: 8 * GiB, disk_used: 41 * GiB, disk_total: 160 * GiB, net_rx: 182e3, net_tx: 455e3 });
     return Response.json(body);

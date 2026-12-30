@@ -1,21 +1,29 @@
-import { useCallback, useRef, useState } from "react";
-import { Link } from "@/lib/nav";
-import { useRouter } from "@/lib/nav";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Check, ChevronDown, ChevronRight, CloudUpload, Copy, Download, Eye, FileIcon, FileAudio, FileVideo, Folder, FolderInput, FolderPlus, House,
-  ImagePlay, KeyRound, Link2, Loader2, Pencil, Plus, RotateCcw, RotateCw, Trash2, X,
+  ChevronRight, CircleCheck, CircleX, CloudUpload, Copy, Download, ExternalLink, FileAudio, FileIcon, Folder, FolderInput, FolderPlus, House, ImagePlay,
+  KeyRound, Link2, Loader2, Pencil, Plus, RotateCcw, RotateCw, Trash2, Upload, Video, X,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
   cdnDelete, cdnFileMove, cdnFileRename, cdnFolderCreate, cdnFolderDelete, cdnFolderMove, cdnFolderRename, cdnPurge, cdnRestore,
   cdnTokenCreate, cdnTokenRevoke,
 } from "./actions";
+import { ask } from "@/components/ask";
+import { CopyButton } from "@/components/copy-button";
+import { PageHeader } from "@/components/page-header";
 import { useAction } from "@/components/use-action";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input, Select } from "@/components/ui/input";
+import { Button, IconButton } from "@/components/ui/button";
+import { Card, Section } from "@/components/ui/card";
+import { codeClass } from "@/components/ui/code";
+import { Dialog } from "@/components/ui/dialog";
+import { Field, Input, SearchInput } from "@/components/ui/input";
+import { MenuItem, MenuSeparator, MoreMenu } from "@/components/ui/menu";
+import { Select } from "@/components/ui/select";
+import { EmptyState, Progress } from "@/components/ui/states";
+import { Segmented } from "@/components/ui/tabs";
 import { bytes, locale, messages, pct, timeAgo, useT } from "@/lib/i18n";
+import { Link, usePage, useRouter } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 
 type FileRow = {
@@ -39,10 +47,37 @@ const KIND = (ext: string) =>
 /** Durées de vie proposées à l'envoi */
 const EXPIRY = ["never", "1h", "1d", "7d", "30d"] as const;
 
-/** `what` : nom déjà traduit de ce qui est copié (lien par défaut) */
-async function copy(text: string, what = messages().files.link) {
+async function copy(text: string) {
   await navigator.clipboard.writeText(text);
-  toast.success(messages().files.copied(what));
+  toast.success(messages().common.copied);
+}
+
+/** Files dropped anywhere on the page, or pasted outside a text field. True while files are held over the window. */
+function useIncoming(add: (files: FileList) => void) {
+  const [over, setOver] = useState(false);
+  const latest = useRef(add);
+  latest.current = add;
+  useEffect(() => {
+    const on = new AbortController();
+    const listen = <K extends keyof WindowEventMap>(type: K, fn: (e: WindowEventMap[K]) => void) => window.addEventListener(type, fn, { signal: on.signal });
+    const files = (e: DragEvent) => !!e.dataTransfer?.types.includes("Files");
+    listen("dragover", (e) => { if (files(e)) { e.preventDefault(); setOver(true); } });
+    // Without a related target, the pointer left the window
+    listen("dragleave", (e) => { if (!e.relatedTarget) setOver(false); });
+    listen("drop", (e) => {
+      setOver(false);
+      if (!files(e)) return;
+      e.preventDefault();
+      latest.current(e.dataTransfer!.files);
+    });
+    listen("paste", (e) => {
+      if (!e.clipboardData?.files.length || (e.target as HTMLElement).closest?.("input,textarea,[role=dialog]")) return;
+      e.preventDefault();
+      latest.current(e.clipboardData.files);
+    });
+    return () => on.abort();
+  }, []);
+  return over;
 }
 
 /** Dimensions d'une image ou d'une vidéo, lues dans le navigateur (pour l'aperçu des vidéos dans les messageries). */
@@ -81,13 +116,16 @@ export function FilesPanel({ files, trash, tokens, admin, all, cdnUrl, maxBytes,
   files: FileRow[]; trash: TrashRow[]; tokens: Token[]; admin: boolean; all: boolean; cdnUrl: string; maxBytes: number;
   folders: FolderRow[]; current: string | null;
 }) {
-  const t = useT();
+  const m = useT();
+  const t = m.files;
   const router = useRouter();
+  const { pending, run } = useAction();
+  const [q, setQ] = useState("");
   const here = folders.find((f) => f.id === current);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [expires, setExpires] = useState("never");
-  const [drag, setDrag] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const uploads = useRef<HTMLDivElement>(null);
   const update = (key: string, patch: Partial<Job>) => setJobs((js) => js.map((j) => (j.key === key ? { ...j, ...patch } : j)));
 
   const send = useCallback(async (job: Job) => {
@@ -136,7 +174,7 @@ export function FilesPanel({ files, trash, tokens, admin, all, cdnUrl, maxBytes,
   const add = (list: FileList | File[]) => {
     const fresh: Job[] = [];
     for (const file of Array.from(list)) {
-      if (file.size > maxBytes) { toast.error(t.files.tooBig(file.name, bytes(maxBytes))); continue; }
+      if (file.size > maxBytes) { toast.error(t.tooBig(file.name, bytes(maxBytes))); continue; }
       if (file.size === 0) continue;
       fresh.push({ key: `${Date.now()}-${Math.random()}`, name: file.name, size: file.size, sent: 0, status: "en cours", file });
     }
@@ -149,87 +187,118 @@ export function FilesPanel({ files, trash, tokens, admin, all, cdnUrl, maxBytes,
     })();
   };
 
+  const over = useIncoming(add);
+  const host = cdnUrl.replace("https://", "");
+  const inside = folders.filter((f) => f.parent === current);
+  const s = q.trim().toLowerCase();
+  const shown = files.filter((f) => !s || f.name.toLowerCase().includes(s));
+  const choose = <Button onClick={() => input.current?.click()}><Upload /> {t.upload}</Button>;
+  const active = jobs.some((j) => j.status === "en cours");
+  useEffect(() => { if (jobs.length > 0) uploads.current?.scrollIntoView({ block: "nearest" }); }, [jobs.length]);
+
   return (
-    <div className="grid gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{t.files.title}</h1>
-          <p className="text-sm text-muted-foreground">{t.files.subtitle(cdnUrl.replace("https://", ""))}</p>
+    <>
+      <PageHeader
+        title={t.title} description={t.subtitle(host)}
+        actions={
+          <>
+            {!all && (
+              <Button variant="outline" loading={pending} onClick={async () => {
+                const name = await ask.text({ title: t.newFolder, label: t.name, action: t.create });
+                if (name) run(() => cdnFolderCreate(name, current));
+              }}><FolderPlus /> {t.newFolder}</Button>
+            )}
+            {choose}
+          </>
+        }
+      />
+      <input ref={input} type="file" multiple hidden onChange={(e) => { if (e.target.files) add(e.target.files); e.target.value = ""; }} />
+      {over && (
+        <div className="pointer-events-none fixed inset-2 z-50 grid place-items-center rounded-xl border-2 border-dashed border-primary bg-background/90 text-center animate-fade">
+          <div><CloudUpload className="mx-auto mb-3 size-8 text-link" /><p className="text-base font-semibold">{here ? t.dropIn(here.name) : t.dropHere}</p></div>
         </div>
-        {admin && (
-          <Link href={all ? "/files" : "/files?all=1"} className="text-sm text-muted-foreground hover:text-foreground">
-            {all ? t.files.onlyMine : t.files.everyone}
-          </Link>
-        )}
-      </div>
-
-      <div
-        onDragOver={(e) => { if (!e.dataTransfer.types.includes("Files")) return; e.preventDefault(); setDrag(true); }}
-        onDragLeave={() => setDrag(false)}
-        onDrop={(e) => { e.preventDefault(); setDrag(false); add(e.dataTransfer.files); }}
-        onPaste={(e) => e.clipboardData.files.length && add(e.clipboardData.files)}
-        className={cn("grid place-items-center gap-3 rounded-xl border-2 border-dashed p-8 text-center transition",
-          drag ? "border-primary bg-primary/5" : "border-border hover:border-primary/50")}
-      >
-        <CloudUpload className="size-8 text-primary" />
-        <div>
-          <p className="font-medium">{t.files.drop}{here && t.files.dropIn(here.name)}</p>
-          <p className="text-xs text-muted-foreground">{t.files.limit(bytes(maxBytes))}</p>
-        </div>
-        <div className="flex flex-wrap items-center justify-center gap-2">
-          <Button onClick={() => input.current?.click()}><Plus /> {t.files.choose}</Button>
-          <Select value={expires} onChange={(e) => setExpires(e.target.value)} className="h-9 w-40" aria-label={t.files.expiration}>
-            {EXPIRY.map((v) => <option key={v} value={v}>{t.files.expiry[v]}</option>)}
-          </Select>
-        </div>
-        <input ref={input} type="file" multiple hidden onChange={(e) => { if (e.target.files) add(e.target.files); e.target.value = ""; }} />
-      </div>
-
-      {jobs.length > 0 && (
-        <Card className="divide-y">
-          {jobs.map((j) => (
-            <div key={j.key} className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-sm">
-              {j.status === "fini" ? <Check className="size-4 text-success" /> : j.status === "échec" ? <X className="size-4 text-destructive" /> : <Loader2 className="size-4 animate-spin text-primary" />}
-              <span className="min-w-0 flex-1 truncate">{j.name}</span>
-              {j.status === "en cours" && (
-                <div className="flex w-56 items-center gap-2">
-                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
-                    <div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${(100 * j.sent) / j.size}%` }} />
-                  </div>
-                  <span className="w-10 text-right text-xs tabular-nums text-muted-foreground">{pct(Math.floor((100 * j.sent) / j.size))}</span>
-                </div>
-              )}
-              {j.status === "échec" && (
-                <>
-                  <span className="text-xs text-destructive">{j.error}</span>
-                  <Button size="sm" variant="outline" onClick={() => send(j)}><RotateCw /> {t.files.resume}</Button>
-                </>
-              )}
-              {j.status === "fini" && j.url && (
-                <>
-                  <Button size="sm" variant="outline" onClick={() => copy(j.url!)}><Copy /> {t.files.directLink}</Button>
-                  <Button size="sm" variant="ghost" onClick={() => copy(j.share!, t.files.shareLink)}><Link2 /> {t.files.share}</Button>
-                </>
-              )}
-            </div>
-          ))}
-        </Card>
       )}
 
-      {!all && <Folders folders={folders} current={current} />}
+      <div className="grid gap-4 sm:gap-5">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-dashed border-input px-4 py-3 sm:px-5">
+          <CloudUpload className="size-5 shrink-0 text-muted-foreground max-sm:hidden" />
+          <p className="min-w-0 flex-1 basis-56 text-muted-foreground"><span className="pointer-coarse:hidden"><span className="text-foreground">{t.drop}</span> </span>{t.limit(bytes(maxBytes))}</p>
+          <Select value={expires} onChange={setExpires} aria-label={t.expiration} className="w-full sm:w-48" options={EXPIRY.map((v) => ({ value: v, label: t.expiry[v] }))} />
+        </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {files.map((f) => <FileCard key={f.id} f={f} showOwner={all} folders={all ? null : folders} />)}
-        {files.length === 0 && (
-          <Card className="p-8 text-center text-sm text-muted-foreground sm:col-span-2 lg:col-span-3">
-            {here ? t.files.emptyFolder : t.files.empty}
-          </Card>
+        {jobs.length > 0 && (
+          <div ref={uploads}>
+            <Section title={t.uploads} className="border-t" actions={!active && <IconButton label={t.hideUploads} onClick={() => setJobs([])}><X /></IconButton>}>
+              <ul className="divide-y">{jobs.map((j) => <JobRow key={j.key} j={j} onResume={() => send(j)} />)}</ul>
+            </Section>
+          </div>
         )}
-      </div>
 
-      {trash.length > 0 && <Trash items={trash} showOwner={all} />}
-      <Tokens tokens={tokens} cdnUrl={cdnUrl} />
-    </div>
+        {(here || admin || files.length >= SEARCH_FROM) && (
+          <div className="flex flex-wrap items-center gap-3">
+            {here && <Trail folders={folders} current={here.id} />}
+            {admin && !here && (
+              <Segmented label={t.whose} value={all ? "all" : "mine"} onChange={(v) => router.push(v === "all" ? "/files?all=1" : "/files")}
+                items={[{ value: "mine", label: t.mine }, { value: "all", label: t.everyone }]} />
+            )}
+            {files.length >= SEARCH_FROM && <SearchInput value={q} onChange={setQ} placeholder={t.search} className="w-full sm:ml-auto sm:w-64" />}
+          </div>
+        )}
+
+        {!all && !s && inside.length > 0 && (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {inside.map((f) => <FolderTile key={f.id} f={f} folders={folders} />)}
+          </div>
+        )}
+
+        {files.length === 0 ? (
+          <Card>{here
+            ? <EmptyState icon={Folder} title={t.emptyFolder} hint={t.emptyFolderHint} />
+            : <EmptyState icon={CloudUpload} title={t.empty} hint={t.emptyHint} action={choose} />}</Card>
+        ) : shown.length === 0 ? <Card><EmptyState title={t.noMatch(q.trim())} /></Card> : (
+          <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
+            {shown.map((f) => <FileCard key={f.id} f={f} showOwner={all} folders={all ? null : folders} />)}
+          </div>
+        )}
+
+        {trash.length > 0 && <Trash items={trash} showOwner={all} />}
+        <Tokens tokens={tokens} cdnUrl={cdnUrl} />
+      </div>
+    </>
+  );
+}
+
+/** Below, everything is in sight */
+const SEARCH_FROM = 10;
+
+const iso = (ms: number) => new Date(ms).toISOString();
+
+function JobRow({ j, onResume }: { j: Job; onResume: () => void }) {
+  const t = useT().files;
+  const done = Math.floor((100 * j.sent) / j.size);
+  return (
+    <li className="flex min-h-13 flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 sm:px-5">
+      {j.status === "fini" ? <CircleCheck className="size-4 shrink-0 text-success-text" /> : j.status === "échec" ? <CircleX className="size-4 shrink-0 text-destructive-text" /> : <Loader2 className="size-4 shrink-0 animate-spin text-link" />}
+      <span className="min-w-0 flex-1 truncate" title={j.name}>{j.name}</span>
+      {j.status === "en cours" && (
+        <span className="flex w-40 items-center gap-3 sm:w-56">
+          <Progress value={done} label={j.name} className="flex-1" />
+          <span className="w-10 text-right text-xs text-muted-foreground tabular-nums">{pct(done)}</span>
+        </span>
+      )}
+      {j.status === "échec" && (
+        <>
+          <span className="text-destructive-text">{j.error}</span>
+          <Button size="sm" variant="outline" onClick={onResume}><RotateCw /> {t.resume}</Button>
+        </>
+      )}
+      {j.status === "fini" && j.url && (
+        <span className="flex gap-2">
+          <Button size="sm" variant="outline" onClick={() => copy(j.url!)}><Copy /> {t.copyLink}</Button>
+          <Button size="sm" variant="ghost" onClick={() => copy(j.share!)}><Link2 /> {t.copyShareLink}</Button>
+        </span>
+      )}
+    </li>
   );
 }
 
@@ -251,86 +320,64 @@ function useDrop(target: string | null) {
   };
 }
 
-/** Chemin du dossier courant jusqu'à la racine */
-function trail(folders: FolderRow[], id: string | null) {
+/** Path from the root to the open folder; each step accepts a file dragged onto it */
+function Trail({ folders, current }: { folders: FolderRow[]; current: string }) {
+  const t = useT().files;
   const out: FolderRow[] = [];
-  for (let f = folders.find((x) => x.id === id); f && out.length < 20; f = folders.find((x) => x.id === f!.parent)) out.unshift(f);
-  return out;
-}
-
-function Folders({ folders, current }: { folders: FolderRow[]; current: string | null }) {
-  const t = useT();
-  const { pending, run } = useAction();
-  const children = folders.filter((f) => f.parent === current);
-  const create = () => {
-    const name = prompt(t.files.newFolderName);
-    if (name?.trim()) run(() => cdnFolderCreate(name.trim(), current));
-  };
+  for (let f = folders.find((x) => x.id === current); f && out.length < 20; f = folders.find((x) => x.id === f!.parent)) out.unshift(f);
   return (
-    <div className="grid gap-3">
-      <div className="flex flex-wrap items-center gap-1 text-sm">
-        <Crumb id={null} label={t.files.myFiles} active={current === null} />
-        {trail(folders, current).map((f) => (
-          <span key={f.id} className="flex items-center gap-1">
-            <ChevronRight className="size-3.5 text-muted-foreground" />
-            <Crumb id={f.id} label={f.name} active={f.id === current} />
-          </span>
-        ))}
-        <Button size="sm" variant="outline" className="ml-auto" disabled={pending} onClick={create}><FolderPlus /> {t.files.newFolder}</Button>
-      </div>
-      {children.length > 0 && (
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-          {children.map((f) => <FolderTile key={f.id} f={f} folders={folders} />)}
-        </div>
-      )}
-    </div>
+    <nav aria-label={t.path} className="-ml-2 flex min-w-0 flex-wrap items-center gap-0.5">
+      <Crumb id={null} label={t.myFiles} active={false} />
+      {out.map((f) => (
+        <span key={f.id} className="flex min-w-0 items-center gap-0.5">
+          <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+          <Crumb id={f.id} label={f.name} active={f.id === current} />
+        </span>
+      ))}
+    </nav>
   );
 }
 
 function Crumb({ id, label, active }: { id: string | null; label: string; active: boolean }) {
   const { over, props } = useDrop(id);
   return (
-    <Link href={id ? `/files?folder=${id}` : "/files"} {...props}
-      className={cn("flex items-center gap-1.5 rounded-md px-2 py-1 transition hover:bg-muted",
-        active ? "font-medium text-foreground" : "text-muted-foreground", over && "bg-primary/15 ring-1 ring-primary")}>
-      {id === null && <House className="size-3.5" />}
-      <span className="max-w-48 truncate">{label}</span>
+    <Link href={id ? `/files?folder=${id}` : "/files"} aria-current={active ? "page" : undefined} {...props}
+      className={cn("flex h-9 min-w-0 items-center rounded-md px-2 transition-colors pointer-coarse:h-10",
+        active ? "font-medium" : "text-muted-foreground hover:bg-muted hover:text-foreground", over && "bg-accent text-accent-foreground ring-1 ring-primary")}>
+      <span className="max-w-64 truncate">{label}</span>
     </Link>
   );
 }
 
 function FolderTile({ f, folders }: { f: FolderRow; folders: FolderRow[] }) {
-  const t = useT();
+  const t = useT().files;
   const { pending, run } = useAction();
   const { over, props } = useDrop(f.id);
   const [moving, setMoving] = useState(false);
   const subs = folders.filter((x) => x.parent === f.id).length;
   const parent = folders.find((x) => x.id === f.parent);
   return (
-    <Card {...props} className={cn("group relative flex items-center gap-3 p-3 transition hover:border-primary/50", over && "border-primary bg-primary/10")}>
-      <Link href={`/files?folder=${f.id}`} className="absolute inset-0 rounded-[inherit]" aria-label={t.files.openFolder(f.name)} />
-      <Folder className="size-8 shrink-0 fill-primary/20 text-primary" />
+    <Card {...props} className={cn("relative flex items-center gap-3 py-2.5 pr-2 pl-4 transition-colors hover:border-input hover:bg-muted/40", over && "border-primary bg-accent")}>
+      <Folder className="size-5 shrink-0 text-link" />
       <div className="min-w-0 flex-1">
-        <div className="truncate text-sm font-medium" title={f.name}>{f.name}</div>
-        <div className="text-xs text-muted-foreground">
-          {t.files.fileCount(f.files)}{subs > 0 && ` · ${t.files.folderCount(subs)}`}
-        </div>
+        <Link href={`/files?folder=${f.id}`} title={f.name} className="block truncate font-medium outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-ring">{f.name}</Link>
+        <div className="truncate text-xs text-muted-foreground">{[t.fileCount(f.files), subs > 0 && t.folderCount(subs)].filter(Boolean).join(", ")}</div>
       </div>
-      <div className="absolute top-1/2 right-2 flex -translate-y-1/2 rounded-md bg-card/95 opacity-0 shadow-sm transition group-focus-within:opacity-100 group-hover:opacity-100 max-sm:opacity-100">
-        <Button size="icon" variant="ghost" className="size-7" title={t.files.rename} aria-label={t.files.rename} disabled={pending}
-          onClick={() => { const n = prompt(t.files.folderRenamePrompt, f.name); if (n?.trim() && n.trim() !== f.name) run(() => cdnFolderRename(f.id, n.trim())); }}>
-          <Pencil className="size-3.5" />
-        </Button>
-        <Button size="icon" variant="ghost" className="size-7" title={t.files.move} aria-label={t.files.move} disabled={pending} onClick={() => setMoving(true)}>
-          <FolderInput className="size-3.5" />
-        </Button>
-        <Button size="icon" variant="ghost" className="size-7 hover:text-destructive" title={t.files.deleteFolder} aria-label={t.files.deleteFolder} disabled={pending}
-          onClick={() => confirm(t.files.deleteFolderConfirm(f.name, parent?.name ?? null)) && run(() => cdnFolderDelete(f.id))}>
-          <Trash2 className="size-3.5" />
-        </Button>
-      </div>
+      <span className="relative z-10">
+        <MoreMenu label={t.actionsFor(f.name)} loading={pending}>
+          <MenuItem icon={Pencil} onSelect={async () => {
+            const name = await ask.text({ title: t.renameTitle(f.name), label: t.name, value: f.name, action: t.rename });
+            if (name) run(() => cdnFolderRename(f.id, name));
+          }}>{t.rename}</MenuItem>
+          <MenuItem icon={FolderInput} onSelect={() => setMoving(true)}>{t.move}</MenuItem>
+          <MenuSeparator />
+          <MenuItem icon={Trash2} danger onSelect={async () => {
+            if (await ask.confirm({ title: t.deleteFolderTitle(f.name), text: t.deleteFolderText(parent?.name ?? null), action: t.deleteFolder, danger: true })) run(() => cdnFolderDelete(f.id));
+          }}>{t.deleteFolder}</MenuItem>
+        </MoreMenu>
+      </span>
       {moving && (
-        <MoveDialog title={t.files.moveFolderTitle(f.name)} folders={folders} from={f.parent} exclude={f.id}
+        <MoveDialog title={t.moveTitle(f.name)} folders={folders} from={f.parent} exclude={f.id}
           onClose={() => setMoving(false)} onPick={(to) => { setMoving(false); run(() => cdnFolderMove(f.id, to)); }} />
       )}
     </Card>
@@ -341,166 +388,146 @@ function FolderTile({ f, folders }: { f: FolderRow; folders: FolderRow[] }) {
 function MoveDialog({ title, folders, from, exclude, onPick, onClose }: {
   title: string; folders: FolderRow[]; from: string | null; exclude?: string; onPick: (to: string | null) => void; onClose: () => void;
 }) {
-  const t = useT();
-  const banned = new Set<string>();
-  if (exclude) {
-    const walk = (id: string) => { banned.add(id); folders.filter((f) => f.parent === id).forEach((f) => walk(f.id)); };
-    walk(exclude);
-  }
-  const rows: { f: FolderRow; depth: number }[] = [];
+  const t = useT().files;
+  const rows: { id: string | null; label: string; depth: number }[] = [{ id: null, label: t.myFiles, depth: 0 }];
   const add = (parent: string | null, depth: number) => {
-    for (const f of folders.filter((x) => x.parent === parent && !banned.has(x.id))) { rows.push({ f, depth }); add(f.id, depth + 1); }
+    for (const f of folders.filter((x) => x.parent === parent && x.id !== exclude)) { rows.push({ id: f.id, label: f.name, depth }); add(f.id, depth + 1); }
   };
   add(null, 1);
-  const Row = ({ id, label, depth, icon }: { id: string | null; label: string; depth: number; icon: React.ReactNode }) => (
-    <button type="button" disabled={id === from} onClick={() => onPick(id)} style={{ paddingLeft: `${depth * 18 + 10}px` }}
-      className="flex w-full items-center gap-2 rounded-md py-1.5 pr-3 text-left text-sm transition hover:bg-muted disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent">
-      {icon}<span className="truncate">{label}</span>{id === from && <span className="ml-auto text-xs text-muted-foreground">{t.files.here}</span>}
-    </button>
-  );
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-sm" onClick={onClose}>
-      <Card className="grid w-full max-w-md gap-3 p-5" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center gap-2">
-          <FolderInput className="size-4 text-primary" />
-          <h2 className="truncate font-semibold">{title}</h2>
-          <Button size="icon" variant="ghost" className="ml-auto" onClick={onClose} aria-label={t.files.close}><X /></Button>
-        </div>
-        <div className="max-h-80 overflow-y-auto rounded-lg border p-1">
-          <Row id={null} label={t.files.myFiles} depth={0} icon={<House className="size-4 text-muted-foreground" />} />
-          {rows.map(({ f, depth }) => <Row key={f.id} id={f.id} label={f.name} depth={depth} icon={<Folder className="size-4 fill-primary/20 text-primary" />} />)}
-        </div>
-        <p className="text-xs text-muted-foreground">{t.files.linkUnchanged}</p>
-      </Card>
-    </div>
+    <Dialog open onClose={onClose} title={title} description={t.linkUnchanged} size="sm">
+      <div className="grid">
+        {rows.map(({ id, label, depth }) => (
+          <button key={id ?? "root"} type="button" disabled={id === from} onClick={() => onPick(id)} style={{ paddingLeft: `${depth * 20 + 10}px` }}
+            className="flex min-h-10 w-full items-center gap-2.5 rounded-md pr-3 text-left transition-colors hover:bg-muted disabled:text-muted-foreground disabled:hover:bg-transparent">
+            {id === null ? <House className="size-4 shrink-0 text-muted-foreground" /> : <Folder className="size-4 shrink-0 text-link" />}
+            <span className="truncate">{label}</span>{id === from && <span className="ml-auto text-xs">{t.here}</span>}
+          </button>
+        ))}
+      </div>
+    </Dialog>
   );
 }
 
+/** The server only knows the id of the owner: at least one's own files say so */
+function useOwnerName() {
+  const { me } = usePage();
+  const { you } = useT().files;
+  return (id: string) => (id === me.discordId ? you : id);
+}
+
 function Trash({ items, showOwner }: { items: TrashRow[]; showOwner: boolean }) {
-  const t = useT();
+  const ownerName = useOwnerName();
+  const t = useT().files;
   const { pending, run } = useAction();
   const [open, setOpen] = useState(false);
-  const total = items.reduce((n, f) => n + f.size, 0);
   return (
-    <Card>
-      <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full cursor-pointer items-center gap-2 p-4 text-left">
-        {open ? <ChevronDown className="size-4 text-muted-foreground" /> : <ChevronRight className="size-4 text-muted-foreground" />}
-        <Trash2 className="size-4 text-muted-foreground" />
-        <span className="font-medium">{t.files.trash}</span>
-        <span className="text-sm text-muted-foreground">{t.files.trashSummary(items.length, bytes(total))}</span>
+    <Card className="overflow-hidden">
+      <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="flex min-h-13 w-full items-center gap-3 px-4 py-2.5 text-left outline-offset-[-2px] transition-colors hover:bg-muted/40 sm:px-5">
+        <Trash2 className="size-4 shrink-0 text-muted-foreground" />
+        <span className="min-w-0 flex-1"><span className="font-semibold">{t.trash}</span> <span className="text-muted-foreground">{t.trashSummary(items.length, bytes(items.reduce((n, f) => n + f.size, 0)))}</span></span>
+        <ChevronRight className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} />
       </button>
       {open && (
-        <div className="divide-y border-t">
+        <ul className="divide-y border-t">
           {items.map((f) => (
-            <div key={f.id} className="flex flex-wrap items-center gap-3 px-4 py-2 text-sm">
-              <span className="min-w-0 flex-1 truncate" title={f.name}>{f.name}</span>
-              <span className="text-xs text-muted-foreground tabular-nums">{bytes(f.size)}</span>
-              {showOwner && <span className="font-mono text-xs text-muted-foreground">{f.owner}</span>}
-              <span className="text-xs text-muted-foreground">
-                {t.files.trashDates(timeAgo(new Date(f.deletedAt).toISOString()), timeAgo(new Date(f.purgeAt).toISOString()))}
-              </span>
-              <Button size="sm" variant="outline" disabled={pending} onClick={() => run(() => cdnRestore(f.id))}><RotateCcw /> {t.files.restore}</Button>
-              <Button size="sm" variant="ghost" disabled={pending} className="text-muted-foreground hover:text-destructive"
-                onClick={() => confirm(t.files.purgeConfirm(f.name)) && run(() => cdnPurge(f.id))}>
-                {t.files.purge}
-              </Button>
-            </div>
+            <li key={f.id} className="flex items-center gap-3 px-4 py-2.5 sm:px-5">
+              <div className="min-w-0 flex-1">
+                <div className="truncate" title={f.name}>{f.name}</div>
+                <div className="truncate text-xs text-muted-foreground">{[bytes(f.size), showOwner && ownerName(f.owner), t.trashDates(timeAgo(iso(f.deletedAt)), timeAgo(iso(f.purgeAt)))].filter(Boolean).join(" · ")}</div>
+              </div>
+              <Button size="sm" variant="outline" disabled={pending} onClick={() => run(() => cdnRestore(f.id))}><RotateCcw /> {t.restore}</Button>
+              <IconButton label={t.purgeLabel(f.name)} hint={t.purge} disabled={pending} onClick={async () => {
+                if (await ask.confirm({ title: t.purgeTitle(f.name), text: t.purgeText, action: t.purge, danger: true })) run(() => cdnPurge(f.id));
+              }}><Trash2 /></IconButton>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
     </Card>
   );
 }
 
-/** Aperçu d'un fichier texte : premières lignes en police mono, fondu vers le bas, format en badge */
-function TextTile({ text, label }: { text: string; label: string }) {
-  return (
+/** What stands for the file: its picture, the first lines of a text, or its type */
+function Preview({ f }: { f: FileRow }) {
+  const k = KIND(f.ext);
+  if (k === "image") return <img src={f.url} alt="" loading="lazy" className="size-full object-cover" />;
+  if (k === "video") return (
     <>
-      <pre className="absolute inset-0 overflow-hidden px-3.5 py-3 text-left font-mono text-[10.5px] leading-normal text-muted-foreground transition-colors [mask-image:linear-gradient(to_bottom,#000_55%,transparent)] group-hover:text-foreground/85">
-        {text}
-      </pre>
-      <span className="absolute right-2 bottom-2 rounded-md border bg-background/85 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
-        {label}
-      </span>
+      <video src={`${f.url}#t=0.5`} preload="metadata" muted className="size-full object-cover" />
+      <span className="absolute bottom-2 left-2 grid size-6 place-items-center rounded-sm bg-black/60 text-white"><Video className="size-3.5" /></span>
     </>
   );
+  if (f.preview?.svg) return <img src={f.preview.svg} alt="" loading="lazy" className="absolute inset-0 size-full object-contain p-6" />;
+  if (f.preview?.text) return <pre className="absolute inset-0 overflow-hidden px-4 py-3 font-mono text-[11px] leading-normal text-muted-foreground [mask-image:linear-gradient(to_bottom,#000_55%,transparent)]">{f.preview.text}</pre>;
+  const Icon = k === "audio" ? FileAudio : FileIcon;
+  return <Icon className="size-8 text-muted-foreground" />;
 }
 
 function FileCard({ f, showOwner, folders }: { f: FileRow; showOwner: boolean; folders: FolderRow[] | null }) {
-  const t = useT();
+  const ownerName = useOwnerName();
+  const t = useT().files;
   const { pending, run } = useAction();
   const [gif, setGif] = useState(false);
   const [moving, setMoving] = useState(false);
   const k = KIND(f.ext);
   return (
-    <Card className="group overflow-hidden" draggable={folders !== null}
-      onDragStart={(e) => { e.dataTransfer.setData(DRAG, f.id); e.dataTransfer.effectAllowed = "move"; }}>
-      <a href={f.share} target="_blank" rel="noreferrer" className="relative grid h-40 place-items-center overflow-hidden bg-muted/40">
-        {k === "image" ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={f.url} alt={f.name} loading="lazy" className="size-full object-cover transition group-hover:scale-[1.02]" />
-        ) : k === "video" ? (
-          <video src={`${f.url}#t=0.5`} preload="metadata" muted className="size-full object-cover" />
-        ) : k === "audio" ? <FileAudio className="size-10 text-muted-foreground" /> : f.preview?.svg ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={f.preview.svg} alt={f.name} loading="lazy" className="absolute inset-0 size-full object-contain p-6 transition group-hover:scale-[1.02]" />
-        ) : f.preview?.text ? (
-          <TextTile text={f.preview.text} label={f.preview.label ?? f.ext} />
-        ) : (
-          <div className="grid place-items-center gap-1 text-muted-foreground"><FileIcon className="size-10" /><span className="text-xs font-semibold uppercase">{f.ext}</span></div>
-        )}
-        {k === "video" && <FileVideo className="absolute top-2 left-2 size-4 text-white drop-shadow" />}
-      </a>
-      <div className="grid gap-2 p-3">
-        <div className="min-w-0">
-          <div className="truncate text-sm font-medium" title={f.name}>{f.name}</div>
-          <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-            <span>{bytes(f.size)}</span>
-            <span className="flex items-center gap-0.5"><Eye className="size-3" />{f.views}</span>
-            <span>{timeAgo(new Date(f.created).toISOString())}</span>
-            {f.expires && <Badge variant="warning">{t.files.expires(timeAgo(new Date(f.expires).toISOString()))}</Badge>}
-            {showOwner && <span className="font-mono">{f.owner}</span>}
+    <>
+      <Card className="flex flex-col overflow-hidden" draggable={folders !== null}
+        onDragStart={(e) => { e.dataTransfer.setData(DRAG, f.id); e.dataTransfer.effectAllowed = "move"; }}>
+        <a href={f.share} target="_blank" rel="noreferrer" aria-label={t.openFile(f.name)} className="relative grid h-36 shrink-0 place-items-center overflow-hidden border-b bg-muted/60 outline-offset-[-3px]"><Preview f={f} /></a>
+        <div className="flex flex-1 flex-col gap-3 p-3.5">
+          <div className="min-w-0 flex-1">
+            <div className="truncate font-medium" title={f.name}>{f.name}</div>
+            <div className="text-xs text-muted-foreground">{[bytes(f.size), t.views(f.views), timeAgo(iso(f.created))].join(" · ")}</div>
+            {showOwner && <div className="truncate text-xs text-muted-foreground" title={f.owner}>{ownerName(f.owner)}</div>}
+            {f.expires && <Badge variant="warning" className="mt-1.5">{t.expires(timeAgo(iso(f.expires)))}</Badge>}
           </div>
-        </div>
-        <div className="flex gap-1">
-          <Button size="sm" variant="outline" className="flex-1" onClick={() => copy(f.url)}><Copy /> {t.files.link}</Button>
-          <Button size="sm" variant="ghost" title={t.files.copyShareLink} aria-label={t.files.copyShareLink} onClick={() => copy(f.share, t.files.shareLink)}><Link2 /></Button>
-          {(k === "video" || k === "image") && f.ext !== "gif" && (
-            <Button size="sm" variant="ghost" title={t.files.toGif} aria-label={t.files.toGif} onClick={() => setGif(true)}><ImagePlay /></Button>
-          )}
-          {folders && (
-            <>
-              <Button size="sm" variant="ghost" title={t.files.rename} aria-label={t.files.rename} disabled={pending}
-                onClick={() => { const n = prompt(t.files.fileRenamePrompt, f.name); if (n?.trim() && n.trim() !== f.name) run(() => cdnFileRename(f.id, n.trim())); }}>
-                <Pencil />
-              </Button>
-              <Button size="sm" variant="ghost" title={t.files.moveToFolder} aria-label={t.files.moveToFolder} onClick={() => setMoving(true)}><FolderInput /></Button>
-            </>
-          )}
-          <a href={f.url} download={f.name} className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={t.files.download}><Download className="size-4" /></a>
-          <Button size="sm" variant="ghost" disabled={pending} className="text-muted-foreground hover:text-destructive" aria-label={t.files.delete}
-            onClick={() => confirm(t.files.deleteConfirm(f.name)) && run(() => cdnDelete(f.id))}><Trash2 /></Button>
+          <div className="flex gap-1.5">
+            <Button size="sm" variant="outline" className="flex-1" onClick={() => copy(f.url)}><Copy /> {t.copyLink}</Button>
+            <MoreMenu label={t.actionsFor(f.name)} loading={pending}>
+              <MenuItem asChild><a href={f.share} target="_blank" rel="noreferrer"><ExternalLink /> {t.openShare}</a></MenuItem>
+              <MenuItem icon={Link2} onSelect={() => copy(f.share)}>{t.copyShareLink}</MenuItem>
+              <MenuItem asChild><a href={f.url} download={f.name}><Download /> {t.download}</a></MenuItem>
+              {(k === "video" || k === "image") && f.ext !== "gif" && <MenuItem icon={ImagePlay} onSelect={() => setGif(true)}>{t.toGif}</MenuItem>}
+              <MenuSeparator />
+              {folders && (
+                <>
+                  <MenuItem icon={Pencil} onSelect={async () => {
+                    const name = await ask.text({ title: t.renameTitle(f.name), label: t.name, value: f.name, hint: t.linkUnchanged, action: t.rename });
+                    if (name) run(() => cdnFileRename(f.id, name));
+                  }}>{t.rename}</MenuItem>
+                  <MenuItem icon={FolderInput} onSelect={() => setMoving(true)}>{t.move}</MenuItem>
+                </>
+            )}
+            <MenuItem icon={Trash2} danger onSelect={async () => {
+              if (await ask.confirm({ title: t.deleteTitle(f.name), text: t.deleteText, action: t.delete, danger: true })) run(() => cdnDelete(f.id));
+            }}>{t.delete}</MenuItem>
+          </MoreMenu>
         </div>
       </div>
-      {gif && <GifDialog f={f} onClose={() => setGif(false)} />}
-      {moving && folders && (
-        <MoveDialog title={t.files.moveFileTitle(f.name)} folders={folders} from={f.folder}
-          onClose={() => setMoving(false)} onPick={(to) => { setMoving(false); run(() => cdnFileMove([f.id], to)); }} />
-      )}
     </Card>
+    {/* Beside the card: a drag inside a dialog would otherwise count as a drag of the file */}
+    {gif && <GifDialog f={f} onClose={() => setGif(false)} />}
+    {moving && folders && (
+      <MoveDialog title={t.moveTitle(f.name)} folders={folders} from={f.folder}
+        onClose={() => setMoving(false)} onPick={(to) => { setMoving(false); run(() => cdnFileMove([f.id], to)); }} />
+    )}
+    </>
   );
 }
 
 function GifDialog({ f, onClose }: { f: FileRow; onClose: () => void }) {
-  const t = useT();
+  const m = useT();
+  const t = m.files.gif;
   const router = useRouter();
   const video = useRef<HTMLVideoElement>(null);
   const isVideo = KIND(f.ext) === "video";
   const [start, setStart] = useState(0);
   const [duration, setDuration] = useState(5);
   const [length, setLength] = useState<number | null>(null);
-  const [width, setWidth] = useState(480);
-  const [fps, setFps] = useState(15);
+  const [width, setWidth] = useState("480");
+  const [fps, setFps] = useState("15");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ url: string; share: string; size: number } | null>(null);
 
@@ -508,7 +535,7 @@ function GifDialog({ f, onClose }: { f: FileRow; onClose: () => void }) {
     setBusy(true);
     try {
       const r = await fetch(`/api/cdn/files/${f.id}/gif`, {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ start, duration, width, fps }),
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ start, duration, width: Number(width), fps: Number(fps) }),
       });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error);
@@ -522,156 +549,137 @@ function GifDialog({ f, onClose }: { f: FileRow; onClose: () => void }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-sm" onClick={onClose}>
-      <Card className="grid w-full max-w-lg gap-4 p-5" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center gap-2">
-          <ImagePlay className="size-4 text-primary" />
-          <h2 className="font-semibold">{t.files.toGif}</h2>
-          <span className="truncate text-sm text-muted-foreground">{f.name}</span>
-          <Button size="icon" variant="ghost" className="ml-auto" onClick={onClose} aria-label={t.files.close}><X /></Button>
+    <Dialog
+      open onClose={onClose} title={m.files.toGif} description={result ? undefined : f.name} locked={busy}
+      footer={result ? (
+        <>
+          <Button variant="outline" onClick={() => setResult(null)}>{t.redo}</Button>
+          <Button onClick={() => copy(result.url)}><Copy /> {m.files.copyLink}</Button>
+        </>
+      ) : (
+        <>
+          <Button variant="outline" disabled={busy} onClick={onClose}>{m.common.cancel}</Button>
+          <Button loading={busy} onClick={create}>{busy ? t.converting : t.create}</Button>
+        </>
+      )}
+    >
+      {result ? (
+        <div className="grid justify-items-center gap-3">
+          <img src={result.url} alt={f.name} className="max-h-80 rounded-lg" />
+          <p className="text-center text-pretty text-muted-foreground">{bytes(result.size)}{result.size > 10 * 1024 * 1024 && `. ${t.tooBigForChats}`}</p>
         </div>
-        {result ? (
-          <div className="grid gap-3">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={result.url} alt="GIF" className="max-h-72 justify-self-center rounded-lg" />
-            <p className="text-center text-xs text-muted-foreground">
-              {bytes(result.size)}{result.size > 10 * 1024 * 1024 && ` · ${t.files.gif.tooBigForChats}`}
-            </p>
-            <div className="flex justify-center gap-2">
-              <Button onClick={() => copy(result.url)}><Copy /> {t.files.gif.copyLink}</Button>
-              <Button variant="outline" onClick={() => setResult(null)}>{t.files.gif.redo}</Button>
-            </div>
-          </div>
-        ) : (
-          <>
-            {isVideo && (
-              <div className="grid gap-2">
-                <video ref={video} src={f.url} controls muted playsInline preload="metadata" className="max-h-64 w-full rounded-lg bg-black"
-                  onLoadedMetadata={(e) => { const d = e.currentTarget.duration; if (Number.isFinite(d)) { setLength(d); setDuration(Math.min(5, Math.floor(d * 10) / 10)); } }} />
-                <div className="grid grid-cols-2 gap-3">
-                  <label className="grid gap-1 text-xs text-muted-foreground">
-                    {t.files.gif.start}
-                    <div className="flex gap-1">
-                      <Input type="number" min={0} step={0.1} value={start} onChange={(e) => setStart(Number(e.target.value))} className="h-8" />
-                      <Button size="sm" variant="outline" type="button" title={t.files.gif.hereTitle}
-                        onClick={() => setStart(Math.round((video.current?.currentTime ?? 0) * 10) / 10)}>{t.files.gif.here}</Button>
+      ) : (
+        <div className="grid gap-4">
+          {isVideo && (
+            <>
+              <video ref={video} src={f.url} controls muted playsInline preload="metadata" className="max-h-64 w-full rounded-lg bg-black"
+                onLoadedMetadata={(e) => { const d = e.currentTarget.duration; if (Number.isFinite(d)) { setLength(d); setDuration(Math.min(5, Math.floor(d * 10) / 10)); } }} />
+              <div className="grid grid-cols-2 gap-4">
+                <Field label={t.start}>
+                  {(id) => (
+                    <div className="flex gap-2">
+                      <Input id={id} type="number" min={0} step={0.1} value={start} onChange={(e) => setStart(Number(e.target.value))} />
+                      <Button variant="outline" type="button" title={t.hereTitle} onClick={() => setStart(Math.round((video.current?.currentTime ?? 0) * 10) / 10)}>{t.here}</Button>
                     </div>
-                  </label>
-                  <label className="grid gap-1 text-xs text-muted-foreground">
-                    {t.files.gif.duration(duration.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }))}
-                    <input type="range" min={0.5} max={Math.min(30, length ?? 30)} step={0.5} value={duration}
-                      onChange={(e) => setDuration(Number(e.target.value))} className="h-8 accent-[var(--primary)]" />
-                  </label>
-                </div>
+                  )}
+                </Field>
+                <Field label={t.duration(duration.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }))}>
+                  {(id) => <input id={id} type="range" min={0.5} max={Math.min(30, length ?? 30)} step={0.5} value={duration} onChange={(e) => setDuration(Number(e.target.value))} className="h-9 w-full accent-primary" />}
+                </Field>
               </div>
+            </>
+          )}
+          <div className="grid grid-cols-2 gap-4">
+            <Field label={t.width}>
+              {(id) => <Select id={id} value={width} onChange={setWidth} options={[["320", t.light], ["480", t.recommended], ["640"], ["800", t.heavy]].map(([v, note]) => ({ value: v, label: `${v} px${note ? ` (${note})` : ""}` }))} />}
+            </Field>
+            {isVideo && (
+              <Field label={t.fps}>
+                {(id) => <Select id={id} value={fps} onChange={setFps} options={[["10", t.light], ["15", t.recommended], ["20"], ["25", t.heavy]].map(([v, note]) => ({ value: v, label: note ? `${v} (${note})` : v }))} />}
+              </Field>
             )}
-            <div className="grid grid-cols-2 gap-3">
-              <label className="grid gap-1 text-xs text-muted-foreground">
-                {t.files.gif.width}
-                <Select value={width} onChange={(e) => setWidth(Number(e.target.value))} className="h-8">
-                  <option value={320}>320 px ({t.files.gif.light})</option>
-                  <option value={480}>480 px ({t.files.gif.recommended})</option>
-                  <option value={640}>640 px</option>
-                  <option value={800}>800 px ({t.files.gif.heavy})</option>
-                </Select>
-              </label>
-              {isVideo && (
-                <label className="grid gap-1 text-xs text-muted-foreground">
-                  {t.files.gif.fps}
-                  <Select value={fps} onChange={(e) => setFps(Number(e.target.value))} className="h-8">
-                    <option value={10}>10 ({t.files.gif.light})</option>
-                    <option value={15}>15 ({t.files.gif.recommended})</option>
-                    <option value={20}>20</option>
-                    <option value={25}>25 ({t.files.gif.smoothHeavy})</option>
-                  </Select>
-                </label>
-              )}
-            </div>
-            <Button disabled={busy} onClick={create}>
-              {busy ? <><Loader2 className="animate-spin" /> {t.files.gif.converting}</> : <><ImagePlay /> {t.files.gif.create}</>}
-            </Button>
-          </>
-        )}
-      </Card>
-    </div>
+          </div>
+        </div>
+      )}
+    </Dialog>
   );
 }
 
 function Tokens({ tokens, cdnUrl }: { tokens: Token[]; cdnUrl: string }) {
-  const t = useT();
-  const router = useRouter();
+  const m = useT();
+  const t = m.files.tokens;
   const { pending, run } = useAction();
-  const [label, setLabel] = useState("ShareX");
+  const [creating, setCreating] = useState(false);
   const [fresh, setFresh] = useState<string | null>(null);
-  const sxcu = (token: string) => JSON.stringify({
-    Version: "17.0.0", Name: cdnUrl.replace("https://", ""), DestinationType: "ImageUploader, TextUploader, FileUploader",
-    RequestMethod: "POST", RequestURL: `${cdnUrl}/api/upload`, Parameters: { name: "{filename}" },
-    Headers: { Authorization: `Bearer ${token}` }, Body: "Binary", URL: "{json:url}", DeletionURL: "{json:delete}", ErrorMessage: "{json:error}",
-  }, null, 2);
-  const download = (token: string) => {
+  const create = async () => {
+    const label = await ask.text({ title: t.create, text: t.createText, label: m.files.name, placeholder: t.namePlaceholder, action: t.create });
+    if (!label) return;
+    setCreating(true);
+    try {
+      setFresh(await cdnTokenCreate(label));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : messages().files.error);
+    } finally {
+      setCreating(false);
+    }
+  };
+  return (
+    <Section title={t.title} description={t.description} className="border-t" actions={<Button size="sm" variant="outline" loading={creating} onClick={create}><Plus /> {t.create}</Button>}>
+      <ul className="divide-y">
+        {tokens.map((tok) => (
+          <li key={tok.hash} className="flex min-h-13 items-center gap-3 px-4 py-2 sm:px-5">
+            <KeyRound className="size-4 shrink-0 text-muted-foreground" />
+            <div className="min-w-0 flex-1">
+              <div className="truncate font-medium">{tok.label}</div>
+              <div className="truncate text-xs text-muted-foreground"><span className="font-mono">{tok.prefix}…</span> · {tok.lastUsed ? t.usedAgo(timeAgo(iso(tok.lastUsed))) : t.neverUsed}</div>
+            </div>
+            <Button size="sm" variant="ghost" disabled={pending} aria-label={t.revokeLabel(tok.label)} onClick={async () => {
+              if (await ask.confirm({ title: t.revokeTitle(tok.label), text: t.revokeText, action: t.revoke, danger: true })) run(() => cdnTokenRevoke(tok.hash));
+            }}>{t.revoke}</Button>
+          </li>
+        ))}
+        {tokens.length === 0 && <li className="px-4 py-4 text-muted-foreground sm:px-5">{t.none}</li>}
+      </ul>
+      {fresh && <TokenDialog token={fresh} cdnUrl={cdnUrl} onClose={() => setFresh(null)} />}
+    </Section>
+  );
+}
+
+/** A new token, shown this once: the token, a ready-made ShareX file, a curl command */
+function TokenDialog({ token, cdnUrl, onClose }: { token: string; cdnUrl: string; onClose: () => void }) {
+  const t = useT().files.tokens;
+  const host = cdnUrl.replace("https://", "");
+  const download = () => {
+    const sxcu = JSON.stringify({
+      Version: "17.0.0", Name: host, DestinationType: "ImageUploader, TextUploader, FileUploader",
+      RequestMethod: "POST", RequestURL: `${cdnUrl}/api/upload`, Parameters: { name: "{filename}" },
+      Headers: { Authorization: `Bearer ${token}` }, Body: "Binary", URL: "{json:url}", DeletionURL: "{json:delete}", ErrorMessage: "{json:error}",
+    }, null, 2);
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([sxcu(token)], { type: "application/json" }));
-    a.download = `${cdnUrl.replace("https://", "")}.sxcu`;
+    a.href = URL.createObjectURL(new Blob([sxcu], { type: "application/json" }));
+    a.download = `${host}.sxcu`;
     a.click();
     URL.revokeObjectURL(a.href);
   };
+  const curl = `curl -H "Authorization: Bearer ${token}" --data-binary @${t.exampleFile} "${cdnUrl}/api/upload?name=${t.exampleFile}"`;
+  const box = (text: string) => (
+    <div className="flex items-start gap-1 rounded-md border bg-code py-1 pr-1 pl-3"><code className={cn(codeClass, "min-w-0 flex-1 py-1.5 break-all")}>{text}</code><CopyButton value={text} /></div>
+  );
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2"><KeyRound className="size-4 text-primary" /> {t.files.tokens.title}</CardTitle>
-        <CardDescription>{t.files.tokens.description}</CardDescription>
-      </CardHeader>
-      <CardContent className="grid gap-4">
-        <form className="flex flex-wrap gap-2" onSubmit={async (e) => {
-          e.preventDefault();
-          try {
-            setFresh(await cdnTokenCreate(label));
-            router.refresh();
-          } catch (err) {
-            toast.error(err instanceof Error ? err.message : messages().files.error);
-          }
-        }}>
-          <Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder={t.files.tokens.namePlaceholder} className="w-56" />
-          <Button><Plus /> {t.files.tokens.create}</Button>
-        </form>
-        {fresh && (
-          <div className="grid gap-3 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
-            <div className="flex flex-wrap items-center gap-2">
-              <code className="min-w-0 flex-1 truncate rounded bg-background/70 px-2 py-1 font-mono text-xs">{fresh}</code>
-              <Button size="sm" variant="outline" onClick={() => copy(fresh, t.files.token)}><Copy /> {t.files.tokens.copy}</Button>
-              <Button size="sm" onClick={() => download(fresh)}><Download /> {t.files.tokens.sharexFile}</Button>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {t.files.tokens.help(
-                <code key="post">POST {cdnUrl}/api/upload?name={t.files.tokens.exampleFile}</code>,
-                <code key="auth">Authorization: Bearer &lt;{t.files.tokens.tokenPlaceholder}&gt;</code>,
-                <code key="json">{"{ url, share, delete }"}</code>,
-              )}
-            </p>
-            <code className="block overflow-x-auto rounded bg-background/70 p-2 font-mono text-[11px] whitespace-pre">{`curl -H "Authorization: Bearer ${fresh}" --data-binary @capture.png "${cdnUrl}/api/upload?name=capture.png"`}</code>
-          </div>
-        )}
-        <div className="divide-y rounded-lg border">
-          {tokens.map((tok) => (
-            <div key={tok.hash} className="flex items-center gap-3 px-3 py-2 text-sm">
-              <KeyRound className="size-4 shrink-0 text-muted-foreground" />
-              <div className="flex min-w-0 flex-1 flex-col gap-x-3 sm:flex-row sm:items-center">
-                <span className="truncate font-medium">{tok.label}</span>
-                <span className="truncate text-xs text-muted-foreground">
-                  <code>{tok.prefix}…</code>
-                  <span className="sm:hidden"> · </span>
-                  <span className="sm:ml-3">
-                    {tok.lastUsed ? t.files.tokens.usedAgo(timeAgo(new Date(tok.lastUsed).toISOString())) : t.files.tokens.neverUsed}
-                  </span>
-                </span>
-              </div>
-              <Button size="sm" variant="ghost" disabled={pending} className="shrink-0 hover:text-destructive"
-                onClick={() => confirm(t.files.tokens.revokeConfirm(tok.label)) && run(() => cdnTokenRevoke(tok.hash))}>{t.files.tokens.revoke}</Button>
-            </div>
-          ))}
-          {tokens.length === 0 && <p className="px-3 py-3 text-xs text-muted-foreground">{t.files.tokens.none}</p>}
+    <Dialog open locked onClose={onClose} title={t.freshTitle} description={t.freshHint} footer={<Button onClick={onClose}>{t.done}</Button>}>
+      <div className="grid gap-5">
+        {box(token)}
+        <div>
+          <h3 className="font-medium">ShareX</h3>
+          <p className="mt-0.5 mb-2 text-muted-foreground">{t.sharexHint}</p>
+          <Button variant="outline" onClick={download}><Download /> {t.sharexFile}</Button>
         </div>
-      </CardContent>
-    </Card>
+        <div>
+          <h3 className="font-medium">{t.otherTools}</h3>
+          <p className="mt-0.5 mb-2 text-muted-foreground">{t.help(<code key="json" className="font-mono text-xs">{"{ url, share, delete }"}</code>)}</p>
+          {box(curl)}
+        </div>
+      </div>
+    </Dialog>
   );
 }

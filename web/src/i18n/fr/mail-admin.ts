@@ -1,9 +1,10 @@
 export default {
   title: "Boîtes mail",
-  description: "Pour chaque boîte, choisis qui y a accès. Chacun la retrouve dans le webmail après sa connexion.",
-  /** Résumé au-dessus de la liste */
-  count: (boxes: number, domains: number) =>
-    `${boxes} boîte${boxes > 1 ? "s" : ""} · ${domains} domaine${domains > 1 ? "s" : ""}`,
+  description: "Qui lit chaque boîte. Chacun retrouve les siennes dans Mail.",
+  search: "Adresse, nom ou alias",
+  empty: "Aucune boîte mail pour l'instant",
+  emptyHint: "Crée la première : une adresse, et la personne qui s'en sert.",
+  noMatch: "Aucune boîte ne correspond",
   /** Types de boîte : titre court (badge de la liste, cartes du formulaire) et ce que ça veut dire */
   kinds: {
     personal: { title: "Perso", description: "À une personne, qui s'y connecte directement et envoie depuis cette adresse." },
@@ -12,26 +13,21 @@ export default {
   },
   create: {
     open: "Nouvelle boîte",
-    /** Raccourci clavier du bouton */
-    shortcut: "Raccourci : N",
     title: "Nouvelle boîte mail",
-    subtitle: "Adresse, type et accès : tout est vérifié pendant que tu tapes.",
-    close: "Fermer",
-    sections: { address: "Adresse", kind: "Type", people: "Qui y a accès", aliases: "Alias" },
-    optional: "facultatif",
-    local: "Partie avant le @",
+    sections: { kind: "Type", people: "Qui y a accès", aliases: "Alias" },
+    address: "Adresse",
+    addressHint: "Tu peux aussi coller une adresse complète.",
     localPlaceholder: "prenom",
     domain: "Domaine",
     noDomains: "Le serveur mail n'a aucun domaine.",
     name: "Nom affiché",
-    /** `fallback` : nom utilisé si le champ reste vide */
-    nameHint: (fallback: string) => `Vu par les destinataires. Vide : « ${fallback} ».`,
+    nameHint: "Vu par les destinataires.",
     status: {
       checking: "Vérification…",
       free: "Disponible",
       box: "Déjà une boîte",
       alias: (by: string) => `Déjà un alias de ${by}`,
-      plus: (by: string) => `Arrive déjà dans ${by} (sous-adresse)`,
+      plus: (by: string) => `Arrive déjà dans ${by}, comme sous-adresse`,
       invalid: "Adresse invalide",
       unknownDomain: "Domaine non géré par le serveur mail",
       linked: (name: string) => `Encore liée au compte de ${name} : choisis Perso pour ${name}, ou retire ce lien`,
@@ -53,13 +49,9 @@ export default {
       team: "Des personnes qui ont déjà leur boîte perso : elles verront celle-ci à côté.",
       shared: "Des personnes qui ont déjà leur boîte perso : elles verront celle-ci à côté.",
     },
-    search: "Rechercher un compte…",
     /** Sous le nom d'une personne */
     noBox: "pas encore de boîte perso",
     hasBox: (address: string) => `a déjà ${address}`,
-    newId: "Nouvel ID Discord",
-    noMatch: "Aucun compte ne correspond.",
-    nobody: "Personne pour l'instant : tu pourras choisir plus tard depuis la liste.",
     /** Pourquoi une personne ne peut pas être choisie pour ce type */
     why: {
       hasBox: (address: string) => `A déjà sa boîte perso (${address}) : choisis D'équipe ou Partagée`,
@@ -69,16 +61,8 @@ export default {
     aliasPlaceholder: "hello",
     addAlias: "Ajouter",
     aliasHint: "Entrée pour l'ajouter. Les alias arrivent dans la même boîte.",
-    /** Suggestions d'alias : même partie locale sur les autres domaines */
-    sameName: "Même nom ailleurs :",
     removeAlias: (alias: string) => `Retirer ${alias}`,
     duplicate: "Déjà dans la liste",
-    /** Résumé de l'aperçu */
-    summary: {
-      aliases: (n: number) => (n === 0 ? "sans alias" : `${n} alias`),
-      people: (n: number) => (n === 0 ? "personne pour l'instant" : n === 1 ? "1 personne" : `${n} personnes`),
-    },
-    keys: { close: "fermer", create: "créer", nav: "changer" },
     /** Pourquoi le bouton Créer est grisé */
     blocked: {
       address: "Choisis une adresse disponible.",
@@ -89,6 +73,8 @@ export default {
       checking: "Vérification en cours…",
     },
     submit: "Créer la boîte",
+    /** `mod` : Ctrl ou ⌘ */
+    submitKeys: (mod: string) => `${mod} + Entrée`,
     creating: "Création…",
     cancel: "Annuler",
     done: {
@@ -97,21 +83,32 @@ export default {
       close: "Terminé",
     },
   },
-  deleteLabel: (address: string) => `Supprimer ${address}`,
-  deleteBox: "Supprimer la boîte",
-  /** `people` : noms de ceux qui perdent l'accès */
-  deletePrompt: (address: string, people: string[]) =>
-    `Supprimer ${address} et tous ses mails ?\nUne sauvegarde est gardée sur le serveur.` +
-    (people.length ? `\nAccès retiré à : ${people.join(", ")}` : "") +
-    `\n\nTape l'adresse pour confirmer :`,
-  addressMismatch: "Adresse différente : rien n'est supprimé",
-  access: "Accès :",
-  homeTitle: (name: string) => `${name} arrive directement dans cette boîte en se connectant`,
-  sharedTitle: (name: string) => `${name} la voit dans son webmail`,
+  /** Une boîte, dans la liste */
+  actionsFor: (address: string) => `Actions pour ${address}`,
+  access: "Accès",
+  nobody: "Personne",
+  homeTitle: (name: string) => `Boîte perso de ${name}`,
+  sharedTitle: (name: string) => `${name} la voit à côté de sa boîte`,
   /** Personne ou alias */
   removeLabel: (what: string) => `Retirer ${what}`,
-  confirmUnassign: (address: string, name: string) => `Retirer l'accès à ${address} pour ${name} ?`,
-  nobody: "personne",
-  confirmRemoveAlias: (alias: string) => `Retirer l'alias ${alias} ?`,
-  addAlias: "+ alias",
+  unassignTitle: (name: string, address: string) => `Retirer à ${name} l'accès à ${address} ?`,
+  unassignHome: "C'est sa boîte perso : il ne lui restera plus de boîte à ouvrir dans Mail.",
+  unassign: "Retirer l'accès",
+  aliases: "Alias",
+  alias: "Alias",
+  addAlias: "Ajouter",
+  newAlias: "Ajouter un alias",
+  addAliasTitle: (address: string) => `Nouvel alias de ${address}`,
+  /** `domain` : « @example.com » */
+  aliasPlaceholder: (domain: string) => `contact${domain}`,
+  aliasHint: "Les mails envoyés à cette adresse arrivent dans la même boîte.",
+  removeAliasTitle: (alias: string) => `Retirer l'alias ${alias} ?`,
+  removeAliasText: "Les mails envoyés à cette adresse seront refusés.",
+  removeAlias: "Retirer l'alias",
+  deleteBox: "Supprimer la boîte",
+  deleteTitle: (address: string) => `Supprimer ${address} ?`,
+  /** `people` : noms de ceux qui perdent l'accès */
+  deleteText: (people: string[]) =>
+    `La boîte et tous ses mails sont supprimés. Une sauvegarde est gardée sur le serveur.${people.length ? `\n\nPerdent l'accès : ${people.join(", ")}.` : ""}`,
+  deleteType: "Tape l'adresse pour confirmer",
 };

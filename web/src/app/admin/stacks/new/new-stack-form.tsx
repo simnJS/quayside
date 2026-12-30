@@ -1,15 +1,18 @@
-import { Link } from "@/lib/nav";
 import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "@/lib/nav";
-import { ArrowLeft, Boxes, FileCode2, GitBranch, Loader2, Lock, Rocket, Search } from "lucide-react";
+import { Boxes, FileCode2, GitBranch, Lock } from "lucide-react";
 import { appCreate, ghBranches, ghRepos, stackCreate, type NewStack } from "../actions";
-import type { Repo } from "@/lib/types";
+import { PageHeader } from "@/components/page-header";
 import { useAction } from "@/components/use-action";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input, Label, Select } from "@/components/ui/input";
-import { useT } from "@/lib/i18n";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { CodeEditor } from "@/components/ui/code";
+import { Checkbox, Field, Input, Label, SearchInput, Textarea } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/states";
+import { dateTime, useT } from "@/lib/i18n";
+import { Link, useRouter } from "@/lib/nav";
 import { site } from "@/lib/site";
+import type { Repo } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 /** Domain suggested for a stack; nothing when the hub has no domain (reached by IP address) */
@@ -42,7 +45,8 @@ function parseEnv(text: string) {
 }
 
 export function NewStackForm() {
-  const t = useT();
+  const m = useT();
+  const t = m.stacks.form;
   const router = useRouter();
   const { pending, run } = useAction();
   const [mode, setMode] = useState<NewStack["mode"] | "github">("github");
@@ -94,149 +98,119 @@ export function NewStackForm() {
       (r) => r.ok && router.push(`/admin/stacks/${name.trim()}`),
     );
 
+  const domainField = (className?: string) => (
+    <Field label={t.domain} optional hint={mode === "compose" ? t.composeDomainHint : t.domainHint} className={className}>
+      {(id, help) => (
+        <Input id={id} aria-describedby={help} value={mode === "compose" ? domain : effectiveDomain} placeholder={suggested(t.nameExample)} inputMode="url" autoCapitalize="none" spellCheck={false}
+          onChange={(e) => { setDomainTouched(true); setDomain(e.target.value); }} />
+      )}
+    </Field>
+  );
+  const MODES = [["github", GitBranch], ["image", Boxes], ["compose", FileCode2]] as const;
+
   return (
-    <div className="mx-auto grid max-w-2xl gap-5">
-      <div className="flex items-center gap-3">
-        <Link href="/admin/stacks" className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground">
-          <ArrowLeft className="size-4" />
-        </Link>
-        <h2 className="text-xl font-semibold tracking-tight">{t.stacks.newStack}</h2>
-      </div>
-      <div className="grid gap-2 sm:grid-cols-3">
-        {([["github", GitBranch], ["image", Boxes], ["compose", FileCode2]] as const).map(([k, Icon]) => (
-          <button key={k} type="button" onClick={() => setMode(k)}
-            className={cn("cursor-pointer rounded-xl border p-4 text-left transition", mode === k ? "border-primary bg-primary/5" : "hover:bg-muted/50")}>
-            <Icon className="mb-2 size-5 text-primary" />
-            <div className="text-sm font-medium">{t.stacks.form.modes[k].title}</div>
-            <div className="text-xs text-muted-foreground">{t.stacks.form.modes[k].hint}</div>
-          </button>
+    <div className="max-w-3xl">
+      <PageHeader back={{ href: "/admin/stacks", label: m.stacks.title }} title={m.stacks.newStack} description={t.description} />
+      <fieldset className="mb-4 grid gap-3 sm:grid-cols-3">
+        <legend className="sr-only">{t.source}</legend>
+        {MODES.map(([k, Icon]) => (
+          <label key={k} className={cn("flex gap-3 rounded-xl border bg-card p-4 transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring sm:flex-col sm:gap-2.5",
+            mode === k ? "border-primary ring-1 ring-primary" : "hover:border-input hover:bg-muted/40")}>
+            <input type="radio" name="mode" value={k} checked={mode === k} onChange={() => setMode(k)} className="sr-only" />
+            <Icon className={cn("size-5 shrink-0", mode === k ? "text-link" : "text-muted-foreground")} />
+            <span><span className="block font-medium">{t.modes[k].title}</span><span className="mt-0.5 block text-xs text-pretty text-muted-foreground">{t.modes[k].hint}</span></span>
+          </label>
         ))}
-      </div>
+      </fieldset>
       <Card>
-        <CardHeader>
-          <CardTitle>{t.stacks.form.heading[mode]}</CardTitle>
-          <CardDescription>
-            {t.stacks.form.createdIn(name || t.stacks.form.pathName)}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-4">
-          <div className="grid gap-1.5">
-            <Label htmlFor="name">{t.stacks.form.name}</Label>
-            <Input id="name" value={name} onChange={(e) => { setNameTouched(true); setName(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "")); }} placeholder={t.stacks.form.nameExample} />
-          </div>
-          {mode === "github" ? (
-            <>
+        <form onSubmit={(e) => { e.preventDefault(); submit(); }}>
+          <div className="grid gap-5 p-4 sm:p-5">
+            {mode === "github" && (
               <div className="grid gap-1.5">
-                <Label>{t.stacks.form.repo}</Label>
+                <Label htmlFor="repo-search">{t.repo}</Label>
                 {repo ? (
-                  <div className="flex items-center gap-2 rounded-md border bg-background/60 px-3 py-2 text-sm">
-                    <GitBranch className="size-4 text-primary" />
-                    <span className="font-mono">{repo.repo}</span>
-                    {repo.private && <Lock className="size-3 text-muted-foreground" />}
-                    <button type="button" className="ml-auto cursor-pointer text-xs text-muted-foreground hover:text-foreground" onClick={() => setRepo(null)}>{t.stacks.form.change}</button>
+                  <div className="flex h-10 items-center gap-2.5 rounded-md border border-input pr-1 pl-3">
+                    <GitBranch className="size-4 shrink-0 text-muted-foreground" />
+                    <span className="min-w-0 truncate font-medium">{repo.repo}</span>
+                    {repo.private && <Lock className="size-3.5 shrink-0 text-muted-foreground" aria-label={t.private} />}
+                    <Button type="button" variant="ghost" size="sm" className="ml-auto" onClick={() => setRepo(null)}>{t.change}</Button>
                   </div>
                 ) : (
-                  <div className="rounded-md border">
-                    <div className="relative border-b">
-                      <Search className="pointer-events-none absolute top-2.5 left-2.5 size-4 text-muted-foreground" />
-                      <input value={repoQuery} onChange={(e) => setRepoQuery(e.target.value)} placeholder={t.stacks.form.searchRepo} autoFocus
-                        className="h-9 w-full bg-transparent pl-8 text-sm outline-none" />
-                    </div>
-                    <div className="max-h-64 overflow-auto p-1">
-                      {repos === null && <p className="flex items-center gap-2 p-2 text-xs text-muted-foreground"><Loader2 className="size-3.5 animate-spin" /> {t.stacks.form.loadingRepos}</p>}
+                  <div className="overflow-hidden rounded-md border border-input">
+                    <div className="border-b p-1.5"><SearchInput value={repoQuery} onChange={setRepoQuery} placeholder={t.searchRepo} /></div>
+                    <div className="h-52 overflow-auto p-1">
+                      {repos === null && <div role="status" aria-label={t.loadingRepos} className="grid gap-4 p-2.5">{[60, 45, 70, 50].map((n) => <span key={n} style={{ width: `${n}%` }}><Skeleton className="h-4" /></span>)}</div>}
                       {repoMatches.map((r) => (
-                        <button key={r.repo} type="button" onClick={() => pickRepo(r)}
-                          className="flex w-full cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-muted">
-                          <span className="truncate font-mono text-xs">{r.repo}</span>
-                          {r.private && <Lock className="size-3 shrink-0 text-muted-foreground" />}
-                          <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">{r.pushedAt.slice(0, 10)}</span>
+                        <button key={r.repo} type="button" onClick={() => pickRepo(r)} className="flex min-h-9 w-full items-center gap-2 rounded-sm px-2.5 text-left outline-offset-[-2px] hover:bg-muted pointer-coarse:min-h-10">
+                          <span className="truncate">{r.repo}</span>
+                          {r.private && <Lock className="size-3.5 shrink-0 text-muted-foreground" aria-label={t.private} />}
+                          <span className="ml-auto shrink-0 text-xs text-muted-foreground">{dateTime(r.pushedAt, { dateStyle: "medium" })}</span>
                         </button>
                       ))}
-                      {repos !== null && repoMatches.length === 0 && <p className="p-2 text-xs text-muted-foreground">{t.stacks.form.noRepos}</p>}
+                      {repos !== null && repoMatches.length === 0 && <p className="p-2.5 text-muted-foreground">{repos.length === 0 ? t.noRepos : t.noMatch}</p>}
                     </div>
                   </div>
                 )}
+                <p className="text-xs text-muted-foreground">{t.repoHint}</p>
               </div>
-              {repo && (
-                <>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="grid gap-1.5">
-                      <Label htmlFor="branch">{t.stacks.form.branch}</Label>
-                      <Select id="branch" value={branch} onChange={(e) => setBranch(e.target.value)}>
-                        {branches.map((b) => <option key={b} value={b}>{b}</option>)}
-                      </Select>
-                    </div>
-                    <div className="grid gap-1.5">
-                      <Label htmlFor="dockerfile">Dockerfile</Label>
-                      <Input id="dockerfile" value={dockerfile} onChange={(e) => setDockerfile(e.target.value)} className="font-mono" />
-                    </div>
+            )}
+            {mode === "image" && (
+              <Field label={t.image}>
+                {(id) => <Input id={id} value={image} onChange={(e) => setImage(e.target.value)} placeholder="louislam/uptime-kuma:2" autoCapitalize="none" spellCheck={false} />}
+              </Field>
+            )}
+            {(mode !== "github" || repo) && (
+              <>
+                <Field label={t.name} hint={t.nameHint}>
+                  {(id, help) => (
+                    <Input id={id} aria-describedby={help} value={name} placeholder={t.nameExample} autoCapitalize="none" spellCheck={false} className="sm:max-w-xs"
+                      onChange={(e) => { setNameTouched(true); setName(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "")); }} />
+                  )}
+                </Field>
+                {mode === "github" && (
+                  <div className="grid gap-5 sm:grid-cols-2">
+                    <Field label={t.branch} hint={t.branchHint}>{(id) => <Select id={id} value={branch} onChange={setBranch} options={branches.map((b) => ({ value: b, label: b }))} />}</Field>
+                    <Field label="Dockerfile">{(id) => <Input id={id} value={dockerfile} onChange={(e) => setDockerfile(e.target.value)} autoCapitalize="none" spellCheck={false} />}</Field>
                   </div>
-                  <div className="grid grid-cols-[1fr_120px] gap-3">
+                )}
+                {mode === "compose" ? (
+                  <>
                     <div className="grid gap-1.5">
-                      <Label htmlFor="gdomain">{t.stacks.form.domain}</Label>
-                      <Input id="gdomain" value={effectiveDomain} onChange={(e) => { setDomainTouched(true); setDomain(e.target.value); }} placeholder={suggested(t.stacks.form.nameExample)} />
+                      <Label htmlFor="compose">compose.yaml</Label>
+                      <div className="overflow-hidden rounded-md border border-input"><CodeEditor id="compose" value={compose} onChange={setCompose} className="h-80" /></div>
                     </div>
-                    <div className="grid gap-1.5">
-                      <Label htmlFor="gport">{t.stacks.form.appPort}</Label>
-                      <Input id="gport" value={port} onChange={(e) => setPort(e.target.value.replace(/\D/g, ""))} inputMode="numeric" />
+                    {domainField()}
+                  </>
+                ) : (
+                  <>
+                    <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_8rem]">
+                      {domainField()}
+                      <Field label={t.port}>{(id) => <Input id={id} value={port} onChange={(e) => setPort(e.target.value.replace(/\D/g, ""))} inputMode="numeric" />}</Field>
                     </div>
-                  </div>
-                  <div className="grid gap-1.5">
-                    <Label htmlFor="gvolume">{t.stacks.form.volume}</Label>
-                    <Input id="gvolume" value={volume} onChange={(e) => setVolume(e.target.value)} placeholder="/app/data" className="font-mono" />
-                  </div>
-                </>
-              )}
-            </>
-          ) : mode === "image" ? (
-            <>
-              <div className="grid gap-1.5">
-                <Label htmlFor="image">{t.stacks.form.image}</Label>
-                <Input id="image" value={image} onChange={(e) => setImage(e.target.value)} placeholder="louislam/uptime-kuma:2" className="font-mono" />
-              </div>
-              <div className="grid grid-cols-[1fr_120px] gap-3">
-                <div className="grid gap-1.5">
-                  <Label htmlFor="domain">{t.stacks.form.domain}</Label>
-                  <Input id="domain" value={effectiveDomain} onChange={(e) => { setDomainTouched(true); setDomain(e.target.value); }} placeholder={suggested(t.stacks.form.nameExample)} />
-                </div>
-                <div className="grid gap-1.5">
-                  <Label htmlFor="port">{t.stacks.form.internalPort}</Label>
-                  <Input id="port" value={port} onChange={(e) => setPort(e.target.value.replace(/\D/g, ""))} inputMode="numeric" />
-                </div>
-              </div>
-              <div className="grid gap-1.5">
-                <Label htmlFor="volume">{t.stacks.form.volume}</Label>
-                <Input id="volume" value={volume} onChange={(e) => setVolume(e.target.value)} placeholder="/app/data" className="font-mono" />
-              </div>
-            </>
-          ) : (
-            <>
-              <textarea value={compose} onChange={(e) => setCompose(e.target.value)} spellCheck={false}
-                className="h-80 w-full rounded-md border bg-[#0b0b10] p-3 font-mono text-[12.5px] leading-5 text-zinc-100 outline-none" />
-              <div className="grid gap-1.5">
-                <Label htmlFor="cdomain">{t.stacks.form.composeDomain}</Label>
-                <Input id="cdomain" value={domain} onChange={(e) => { setDomainTouched(true); setDomain(e.target.value); }} placeholder={suggested(t.stacks.form.nameExample)} />
-              </div>
-            </>
-          )}
-          <div className="grid gap-1.5">
-            <Label htmlFor="env">{t.stacks.form.env}</Label>
-            <textarea id="env" value={env} onChange={(e) => setEnv(e.target.value)} spellCheck={false} placeholder={"TZ=Europe/Paris\nSECRET_KEY=..."}
-              className="h-24 rounded-md border border-input bg-background/60 p-2 font-mono text-xs outline-none focus-visible:border-ring" />
+                    <Field label={t.volume} optional hint={t.volumeHint}>
+                      {(id, help) => <Input id={id} aria-describedby={help} value={volume} onChange={(e) => setVolume(e.target.value)} placeholder="/app/data" autoCapitalize="none" spellCheck={false} />}
+                    </Field>
+                  </>
+                )}
+                <Field label={t.env} optional hint={t.envHint}>
+                  {(id, help) => <Textarea id={id} aria-describedby={help} value={env} onChange={(e) => setEnv(e.target.value)} spellCheck={false} autoCapitalize="none" placeholder={"TZ=Europe/Paris\nSECRET_KEY=…"} className="min-h-24 font-mono text-xs" />}
+                </Field>
+                {mode !== "compose" && effectiveDomain && (
+                  <label className="flex items-start gap-2.5">
+                    <Checkbox checked={discord} onChange={(e) => setDiscord(e.target.checked)} className="mt-0.5" />
+                    <span><span className="font-medium">{t.discord}</span><span className="block text-xs text-muted-foreground">{t.discordHint}</span></span>
+                  </label>
+                )}
+              </>
+            )}
           </div>
-          {mode !== "compose" && effectiveDomain && (
-            <label className="flex items-start gap-2 text-sm">
-              <input type="checkbox" checked={discord} onChange={(e) => setDiscord(e.target.checked)} className="mt-0.5 accent-[var(--primary)]" />
-              <span>
-                <span className="flex items-center gap-1.5"><Lock className="size-4 text-primary" /> {t.stacks.form.discord}</span>
-                <span className="block text-xs text-muted-foreground">{t.stacks.form.discordHint}</span>
-              </span>
-            </label>
-          )}
-          <Button disabled={pending || !name || (mode === "image" && !image) || (mode === "github" && (!repo || !branch))} onClick={submit} className="mt-1">
-            {pending ? <><Loader2 className="animate-spin" /> {t.stacks.form.creating}</> : <><Rocket /> {mode === "github" ? t.stacks.form.createDeploy : t.stacks.form.createStart}</>}
-          </Button>
-        </CardContent>
+          <div className="flex justify-end gap-2 rounded-b-xl border-t bg-muted/40 px-4 py-3 sm:px-5">
+            <Link href="/admin/stacks" className={buttonVariants({ variant: "outline" })}>{m.common.cancel}</Link>
+            <Button loading={pending} disabled={!name || (mode === "image" && !image) || (mode === "github" && (!repo || !branch))}>
+              {pending ? t.creating : mode === "github" ? t.createDeploy : t.createStart}
+            </Button>
+          </div>
+        </form>
       </Card>
     </div>
   );

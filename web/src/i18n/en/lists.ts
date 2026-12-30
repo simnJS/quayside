@@ -1,14 +1,18 @@
 import type { Messages } from "../fr";
 
 const lists: Messages["lists"] = {
-  description: "ID list kept in a stack's .env. The stack restarts on every change (a few seconds).",
-  open: (label) => `Open ${label}`,
-  pickUser: "Choose a user…",
+  title: "ID lists",
+  description: "Discord IDs kept in a stack's .env. Every change restarts it, for a few seconds.",
+  count: (n) => `${n} ID${n === 1 ? "" : "s"}`,
+  open: "Open",
+  pickUser: "Choose an account or a Discord ID",
   add: "Add",
-  noHubAccount: "No hub account",
-  remove: "Remove",
-  confirmRemove: (who, label) => `Remove ${who} from the “${label}” list?`,
+  noHubAccount: "No account here",
   empty: "Empty list",
+  remove: (who) => `Remove ${who}`,
+  removeTitle: (who, list) => `Remove ${who} from “${list}”?`,
+  restarts: "The stack restarts, for a few seconds.",
+  removeAction: "Remove",
 };
 
 export default lists;

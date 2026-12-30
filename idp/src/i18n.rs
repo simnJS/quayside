@@ -128,7 +128,6 @@ pub fn fill(template: &str, arg: &str) -> String {
 /// Textes des pages. Ajouter un champ oblige à le traduire dans les deux langues (le compilateur le vérifie).
 pub struct Texts {
     pub lang_label: &'static str,
-    pub footer: &'static str,
     // Connexion
     pub login_title: &'static str,
     pub login_lead: &'static str,
@@ -150,7 +149,6 @@ pub struct Texts {
     pub unknown_lead: &'static str,
     pub try_again: &'static str,
     // Fermé temporairement
-    pub closed_eyebrow: &'static str,
     pub closed_title: &'static str,
     pub closed_lead: &'static str,
     pub closed_message_label: &'static str,
@@ -242,7 +240,6 @@ pub struct Texts {
 
 pub const EN: Texts = Texts {
     lang_label: "Language",
-    footer: "Access is granted per account.",
     login_title: "Sign in",
     login_lead: "Sign in to access {}.",
     private_eyebrow: "Private service",
@@ -261,12 +258,11 @@ pub const EN: Texts = Texts {
     unknown_title: "Account not registered",
     unknown_lead: "The Discord account “{}” isn't registered here.",
     try_again: "Try again",
-    closed_eyebrow: "Temporarily closed",
     closed_title: "{} is temporarily closed",
     closed_lead: "This service is unavailable for now. Please come back a little later.",
     closed_message_label: "Message from the team",
     admin_sign_in: "Administrator? Sign in",
-    error_eyebrow: "Something's off",
+    error_eyebrow: "Error {}",
     login_failed: "Sign-in failed",
     login_expired: "The sign-in request has expired. Please start again.",
     login_other_browser: "This sign-in request doesn't belong to this browser. Please start again.",
@@ -351,7 +347,6 @@ pub const EN: Texts = Texts {
 
 pub const FR: Texts = Texts {
     lang_label: "Langue",
-    footer: "L'accès est donné par compte.",
     login_title: "Connexion",
     login_lead: "Connecte-toi pour accéder à {}.",
     private_eyebrow: "Service privé",
@@ -370,12 +365,11 @@ pub const FR: Texts = Texts {
     unknown_title: "Compte non enregistré",
     unknown_lead: "Le compte Discord « {} » n'est pas enregistré ici.",
     try_again: "Réessayer",
-    closed_eyebrow: "Fermé temporairement",
     closed_title: "{} est temporairement fermé",
     closed_lead: "Le service est indisponible pour le moment. Reviens un peu plus tard.",
     closed_message_label: "Message de l'équipe",
     admin_sign_in: "Administrateur ? Se connecter",
-    error_eyebrow: "Un souci",
+    error_eyebrow: "Erreur {}",
     login_failed: "Connexion impossible",
     login_expired: "La demande de connexion a expiré. Recommence.",
     login_other_browser: "La demande de connexion ne correspond pas à ce navigateur. Recommence.",

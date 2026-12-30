@@ -1,3 +1,6 @@
+import { Mail } from "lucide-react";
+import { PageHeader } from "@/components/page-header";
+import { EmptyState } from "@/components/ui/states";
 import { usePage } from "@/lib/nav";
 import { Shell } from "@/components/header";
 import { Card } from "@/components/ui/card";
@@ -10,10 +13,8 @@ export default function MailPage() {
   if (!data.mailbox) {
     return (
       <Shell user={me}>
-        <Card className="mx-auto max-w-lg p-10 text-center">
-          <p className="font-medium">{t.page.noMailbox}</p>
-          <p className="mt-1 text-sm text-muted-foreground">{t.page.noMailboxHint}</p>
-        </Card>
+        <PageHeader title="Mail" />
+        <Card><EmptyState icon={Mail} title={t.page.noMailbox} hint={t.page.noMailboxHint} /></Card>
       </Shell>
     );
   }

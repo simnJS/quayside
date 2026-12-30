@@ -1,17 +1,21 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Archive, ArrowLeft, ChevronDown, Download, FileText, Forward, ImageOff, Loader2, Mail, MailOpen, MoreHorizontal, Reply, ReplyAll,
+  Archive, ArrowLeft, ChevronDown, Download, FileText, Folder, FolderInput, Forward, ImageOff, MailOpen, MoreHorizontal, PenLine, Reply, ReplyAll,
   ShieldAlert, ShieldCheck, Star, Trash2,
 } from "lucide-react";
 import { blobUrl, type BodyPart, type Email, type Mailbox, type Session } from "@/lib/jmap";
-import { Button } from "@/components/ui/button";
-import { Select } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Button, IconButton } from "@/components/ui/button";
+import { Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger, MoreMenu } from "@/components/ui/menu";
+import { EmptyState, Notice, Skeleton } from "@/components/ui/states";
+import { Tooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { bytes } from "@/lib/i18n";
 import { addressList, displayName, longDate, mailboxName, shortDate, sortMailboxes } from "./format";
 import { HtmlFrame } from "./html-frame";
 import { useMailT } from "./i18n";
 import { loadThread, setKeyword } from "./mail-data";
+import { ROLE_ICON } from "./role-icon";
 import { SenderAvatar } from "./sender-avatar";
 
 export type ThreadAction = "archive" | "delete" | "spam" | "notspam" | "unread" | "flag" | "unflag";
@@ -61,15 +65,17 @@ export function Reader({ session, accountId, threadId, version, boxes, box, read
 
   useEffect(() => setExpanded(new Set()), [threadId]);
 
-  if (error) return <p className="p-8 text-center text-sm text-destructive">{error}</p>;
+  if (error) return <EmptyState title={error} className="py-20" />;
   if (!emails) {
     return (
-      <div className="grid h-full place-items-center text-muted-foreground">
-        <Loader2 className="size-5 animate-spin" />
+      <div role="status" aria-label={t.app.loading} className="grid gap-4 p-6 pt-20">
+        <Skeleton className="h-6 w-2/3" />
+        <div className="flex gap-3 pt-2"><Skeleton className="size-9 shrink-0 rounded-full" /><div className="grid flex-1 content-center gap-2"><Skeleton className="h-3.5 w-40" /><Skeleton className="h-3 w-56" /></div></div>
+        <Skeleton className="h-40" />
       </div>
     );
   }
-  if (emails.length === 0) return <p className="p-8 text-center text-sm text-muted-foreground">{t.reader.notFound}</p>;
+  if (emails.length === 0) return <EmptyState title={t.reader.notFound} className="py-20" />;
 
   const last = emails[emails.length - 1];
   const flagged = emails.some((e) => e.keywords.$flagged);
@@ -77,40 +83,35 @@ export function Reader({ session, accountId, threadId, version, boxes, box, read
   const ids = [threadId];
   return (
     <article className="flex h-full min-h-0 flex-col">
-      <header className="flex shrink-0 items-center gap-1 border-b px-2 py-1.5 sm:px-3">
-        <Button variant="ghost" size="icon" onClick={onBack} aria-label={t.reader.back} title={t.reader.backHint} className="lg:hidden">
-          <ArrowLeft />
-        </Button>
+      <header className="flex h-13 shrink-0 items-center gap-0.5 border-b px-2 sm:px-4">
+        <IconButton label={t.reader.back} hint={t.reader.backHint} onClick={onBack} className="lg:hidden"><ArrowLeft /></IconButton>
         {!readOnly && (
           <>
-            {box?.role !== "archive" && (
-              <Button variant="ghost" size="icon" onClick={() => onAction("archive", ids)} aria-label={t.reader.archive} title={t.reader.archiveHint}><Archive /></Button>
-            )}
-            <Button variant="ghost" size="icon" onClick={() => onAction("delete", ids)} aria-label={t.reader.delete} title={box?.role === "trash" ? t.reader.deleteForeverHint : t.reader.trashHint}>
-              <Trash2 />
-            </Button>
-            <Button variant="ghost" size="icon" onClick={() => onAction(inJunk ? "notspam" : "spam", ids)}
-              aria-label={inJunk ? t.reader.notSpam : t.reader.spam} title={inJunk ? t.reader.notSpam : t.reader.reportSpam}>
-              {inJunk ? <ShieldCheck /> : <ShieldAlert />}
-            </Button>
-            <Button variant="ghost" size="icon" onClick={() => onAction("unread", ids)} aria-label={t.reader.markUnread} title={t.reader.unreadHint}><MailOpen /></Button>
-            <Button variant="ghost" size="icon" onClick={() => onAction(flagged ? "unflag" : "flag", ids)} aria-label={flagged ? t.reader.unflag : t.reader.flag} title={t.reader.flagHint}>
+            {box?.role !== "archive" && <IconButton label={t.reader.archive} hint={t.reader.archiveHint} onClick={() => onAction("archive", ids)}><Archive /></IconButton>}
+            <IconButton label={t.reader.delete} hint={box?.role === "trash" ? t.reader.deleteForeverHint : t.reader.trashHint} onClick={() => onAction("delete", ids)}><Trash2 /></IconButton>
+            <IconButton label={t.reader.markUnread} hint={t.reader.unreadHint} onClick={() => onAction("unread", ids)}><MailOpen /></IconButton>
+            <IconButton label={flagged ? t.reader.unflag : t.reader.flag} hint={t.reader.flagHint} onClick={() => onAction(flagged ? "unflag" : "flag", ids)}>
               <Star className={cn(flagged && "fill-warning text-warning")} />
-            </Button>
-            <MoveSelect boxes={boxes} current={box?.id ?? null} onMove={(to) => onMove(ids, to)} />
+            </IconButton>
+            <MoveMenu boxes={boxes} current={box?.id ?? null} onMove={(to) => onMove(ids, to)} />
           </>
         )}
-        <div className="ml-auto flex items-center gap-1">
-          <Button variant="ghost" size="icon" onClick={() => onCompose("reply", last)} aria-label={t.reader.reply} title={t.reader.replyHint}><Reply /></Button>
-          <Button variant="ghost" size="icon" onClick={() => onCompose("replyAll", last)} aria-label={t.reader.replyAll} title={t.reader.replyAllHint} className="hidden sm:inline-flex">
-            <ReplyAll />
-          </Button>
-          <Button variant="ghost" size="icon" onClick={() => onCompose("forward", last)} aria-label={t.reader.forward} title={t.reader.forwardHint}><Forward /></Button>
+        <div className="ml-auto flex items-center gap-0.5">
+          <IconButton label={t.reader.reply} hint={t.reader.replyHint} onClick={() => onCompose("reply", last)}><Reply /></IconButton>
+          <IconButton label={t.reader.replyAll} hint={t.reader.replyAllHint} onClick={() => onCompose("replyAll", last)} className="max-sm:hidden"><ReplyAll /></IconButton>
+          <IconButton label={t.reader.forward} hint={t.reader.forwardHint} onClick={() => onCompose("forward", last)} className="max-sm:hidden"><Forward /></IconButton>
+          <span className={cn(readOnly && "sm:hidden")}>
+            <MoreMenu label={t.reader.more}>
+              <MenuItem icon={ReplyAll} className="sm:hidden" onSelect={() => onCompose("replyAll", last)}>{t.reader.replyAll}</MenuItem>
+              <MenuItem icon={Forward} className="sm:hidden" onSelect={() => onCompose("forward", last)}>{t.reader.forward}</MenuItem>
+              {!readOnly && <MenuItem icon={inJunk ? ShieldCheck : ShieldAlert} onSelect={() => onAction(inJunk ? "notspam" : "spam", ids)}>{inJunk ? t.reader.notSpam : t.reader.reportSpam}</MenuItem>}
+            </MoreMenu>
+          </span>
         </div>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <h1 className="px-4 pt-4 pb-2 text-lg leading-snug font-semibold tracking-tight sm:px-6 sm:text-xl">{last.subject || t.reader.noSubject}</h1>
-        <div className="grid gap-3 px-2 pb-24 sm:px-4">
+        <h1 className="px-4 pt-5 pb-4 text-xl leading-snug font-semibold tracking-tight break-words sm:px-6">{last.subject || t.reader.noSubject}</h1>
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-3 px-2 pb-24 sm:px-6">
           {emails.map((e) => (
             <MessageView
               key={e.id}
@@ -127,7 +128,7 @@ export function Reader({ session, accountId, threadId, version, boxes, box, read
               onCompose={onCompose}
             />
           ))}
-          <div className="flex flex-wrap gap-2 px-2 pt-2">
+          <div className="flex flex-wrap gap-2 pt-2 max-sm:px-2">
             <Button variant="outline" onClick={() => onCompose("reply", last)}><Reply /> {t.reader.reply}</Button>
             <Button variant="outline" onClick={() => onCompose("replyAll", last)}><ReplyAll /> {t.reader.replyAll}</Button>
             <Button variant="outline" onClick={() => onCompose("forward", last)}><Forward /> {t.reader.forward}</Button>
@@ -138,22 +139,22 @@ export function Reader({ session, accountId, threadId, version, boxes, box, read
   );
 }
 
-function MoveSelect({ boxes, current, onMove }: { boxes: Mailbox[]; current: string | null; onMove: (to: string) => void }) {
+function MoveMenu({ boxes, current, onMove }: { boxes: Mailbox[]; current: string | null; onMove: (to: string) => void }) {
   const t = useMailT();
   const options = useMemo(() => sortMailboxes(boxes).filter(({ box }) => box.id !== current && box.role !== "drafts"), [boxes, current]);
   return (
-    <Select
-      aria-label={t.reader.moveTo}
-      title={t.reader.moveToHint}
-      className="h-8 w-auto max-w-36 border-dashed text-xs"
-      value=""
-      onChange={(e) => e.target.value && onMove(e.target.value)}
-    >
-      <option value="">{t.reader.move}</option>
-      {options.map(({ box, depth }) => (
-        <option key={box.id} value={box.id}>{" ".repeat(depth * 2)}{mailboxName(box)}</option>
-      ))}
-    </Select>
+    <Menu modal={false}>
+      <Tooltip text={t.reader.moveTo}>
+        <MenuTrigger asChild><Button variant="ghost" size="icon" aria-label={t.reader.moveTo} className="data-[state=open]:bg-muted data-[state=open]:text-foreground"><FolderInput /></Button></MenuTrigger>
+      </Tooltip>
+      <MenuContent align="start">
+        <MenuLabel>{t.reader.moveTo}</MenuLabel>
+        {options.map(({ box, depth }) => {
+          const Icon = (box.role && ROLE_ICON[box.role]) || Folder;
+          return <MenuItem key={box.id} onSelect={() => onMove(box.id)} style={{ paddingLeft: `${0.5 + depth}rem` }}><Icon /><span className="truncate">{mailboxName(box)}</span></MenuItem>;
+        })}
+      </MenuContent>
+    </Menu>
   );
 }
 
@@ -192,33 +193,33 @@ function MessageView({ session, accountId, email: e, open, onToggle, onCompose }
   const files = (e.attachments ?? []).filter((p) => !(p.cid && html?.includes(`cid:${p.cid.replace(/^<|>$/g, "")}`)));
 
   return (
-    <section className={cn("rounded-xl border bg-card", !open && "cursor-pointer hover:bg-muted/40")} onClick={open ? undefined : onToggle}>
-      <div className="flex items-start gap-3 p-3 sm:p-4" onClick={open ? onToggle : undefined}>
+    <section className={cn("rounded-xl border bg-card", !open && "cursor-pointer transition-colors hover:bg-muted/40")} onClick={open ? undefined : onToggle}>
+      <div className={cn("flex items-start gap-3 p-3.5 sm:p-4", open && "cursor-pointer")} onClick={open ? onToggle : undefined}>
         <SenderAvatar address={from} />
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline gap-2">
-            <span className="min-w-0 truncate font-medium">{displayName(from)}</span>
-            {draft && <span className="shrink-0 rounded bg-warning/15 px-1.5 text-xs text-warning">{t.reader.draft}</span>}
+            <button type="button" aria-expanded={open} className="min-w-0 truncate rounded-sm text-left font-medium">{displayName(from)}</button>
+            {draft && <Badge variant="warning">{t.reader.draft}</Badge>}
             <time className="ml-auto shrink-0 text-xs text-muted-foreground" title={longDate(e.receivedAt)} dateTime={e.receivedAt}>
               {shortDate(e.receivedAt)}
             </time>
           </div>
           {open ? (
-            <button type="button" className="flex max-w-full items-center gap-1 text-left text-xs text-muted-foreground hover:text-foreground"
+            <button type="button" className="relative flex max-w-full items-center gap-1 rounded-sm text-left text-muted-foreground before:absolute before:-inset-y-2 before:inset-x-0 hover:text-foreground" aria-expanded={details}
               onClick={(ev) => {
                 ev.stopPropagation();
                 setDetails((d) => !d);
               }}>
               <span className="truncate">{t.reader.recipients(addressList(e.to), addressList(e.cc))}</span>
-              <ChevronDown className={cn("size-3 shrink-0 transition", details && "rotate-180")} />
+              <ChevronDown className={cn("size-3.5 shrink-0 transition-transform", details && "rotate-180")} />
             </button>
           ) : (
-            <p className="truncate text-xs text-muted-foreground">{e.preview}</p>
+            <p className="truncate text-muted-foreground">{e.preview}</p>
           )}
         </div>
       </div>
       {open && details && (
-        <dl className="mx-3 mb-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-lg bg-muted/50 p-3 text-xs sm:mx-4">
+        <dl className="mx-3.5 mb-3.5 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-lg bg-muted/60 px-3.5 py-3 text-xs sm:mx-4">
           <dt className="text-muted-foreground">{t.reader.from}</dt><dd className="min-w-0 break-words">{addressList(e.from)}</dd>
           {e.replyTo?.length ? <><dt className="text-muted-foreground">{t.reader.replyTo}</dt><dd className="min-w-0 break-words">{addressList(e.replyTo)}</dd></> : null}
           <dt className="text-muted-foreground">{t.reader.to}</dt><dd className="min-w-0 break-words">{addressList(e.to) || "—"}</dd>
@@ -229,13 +230,11 @@ function MessageView({ session, accountId, email: e, open, onToggle, onCompose }
         </dl>
       )}
       {open && (
-        <div className="px-3 pb-3 sm:px-4 sm:pb-4">
+        <div className="px-3.5 pb-3.5 sm:px-4 sm:pb-4">
           {html && blocked > 0 && !allowRemote && (
-            <div className="mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-dashed px-3 py-2 text-xs text-muted-foreground">
-              <ImageOff className="size-4 shrink-0" />
-              <span className="flex-1">{t.reader.imagesBlocked}</span>
-              <Button size="sm" variant="outline" onClick={() => setAllowRemote(true)}>{t.reader.showImages}</Button>
-            </div>
+            <Notice icon={ImageOff} className="mb-3" action={<Button size="sm" variant="outline" onClick={() => setAllowRemote(true)}>{t.reader.showImages}</Button>}>
+              {t.reader.imagesBlocked}
+            </Notice>
           )}
           {html ? (
             <HtmlFrame html={html} cids={cids} allowRemote={allowRemote} onBlocked={onBlocked} title={t.reader.messageFrom(displayName(from))} />
@@ -245,7 +244,7 @@ function MessageView({ session, accountId, email: e, open, onToggle, onCompose }
           {truncated && <p className="mt-2 text-xs text-muted-foreground">{t.reader.truncated}</p>}
           {files.length > 0 && <Attachments session={session} accountId={accountId} parts={files} />}
           {draft && (
-            <Button size="sm" variant="outline" className="mt-3" onClick={() => onCompose("edit", e)}><Mail /> {t.reader.editDraft}</Button>
+            <Button size="sm" variant="outline" className="mt-3" onClick={() => onCompose("edit", e)}><PenLine /> {t.reader.editDraft}</Button>
           )}
         </div>
       )}
@@ -260,7 +259,7 @@ function Linkified({ text }: { text: string }) {
   let last = 0;
   for (const m of text.matchAll(URL_RE)) {
     out.push(text.slice(last, m.index));
-    out.push(<a key={m.index} href={m[0]} target="_blank" rel="noopener noreferrer nofollow" className="text-primary underline-offset-2 hover:underline">{m[0]}</a>);
+    out.push(<a key={m.index} href={m[0]} target="_blank" rel="noopener noreferrer nofollow" className="text-link underline-offset-3 hover:underline">{m[0]}</a>);
     last = (m.index ?? 0) + m[0].length;
   }
   out.push(text.slice(last));
@@ -290,8 +289,9 @@ function TextBody({ text }: { text: string }) {
       ))}
       {hasQuote && (
         <button type="button" onClick={() => setShowQuote((v) => !v)}
-          className="mt-1 rounded-md border px-2 text-xs leading-5 text-muted-foreground hover:text-foreground" aria-label={t.reader.showQuote}>
-          <MoreHorizontal className="inline size-3.5" />
+          aria-expanded={showQuote} title={t.reader.showQuote}
+          className="relative mt-2 inline-flex h-5 items-center rounded-sm bg-muted px-1.5 text-muted-foreground before:absolute before:-inset-2.5 hover:text-foreground" aria-label={t.reader.showQuote}>
+          <MoreHorizontal className="size-4" />
         </button>
       )}
     </div>
@@ -301,7 +301,7 @@ function TextBody({ text }: { text: string }) {
 function Attachments({ session, accountId, parts }: { session: Session; accountId: string; parts: BodyPart[] }) {
   const t = useMailT();
   return (
-    <div className="mt-3 flex flex-wrap gap-2">
+    <div className="mt-4 flex flex-wrap gap-2">
       {parts.map((p, i) => {
         if (!p.blobId) return null;
         const name = p.name ?? t.reader.attachmentName(i + 1);
@@ -311,19 +311,19 @@ function Attachments({ session, accountId, parts }: { session: Session; accountI
             key={`${p.blobId}-${i}`}
             href={blobUrl(session, accountId, p.blobId, name, p.type)}
             download={name}
-            className="group flex w-full max-w-64 items-center gap-2 rounded-lg border bg-background/60 p-2 text-xs hover:border-primary/50 sm:w-auto"
+            className="flex w-full max-w-72 items-center gap-2.5 rounded-lg border p-2 pr-3 text-xs transition-colors hover:border-input hover:bg-muted/40 sm:w-auto"
             title={t.reader.download(name)}
           >
             {image ? (
-              <img src={blobUrl(session, accountId, p.blobId, name, p.type, true)} alt="" loading="lazy" className="size-10 shrink-0 rounded object-cover" />
+              <img src={blobUrl(session, accountId, p.blobId, name, p.type, true)} alt="" loading="lazy" className="size-10 shrink-0 rounded-sm object-cover" />
             ) : (
-              <span className="grid size-10 shrink-0 place-items-center rounded bg-muted text-muted-foreground"><FileText className="size-5" /></span>
+              <span className="grid size-10 shrink-0 place-items-center rounded-sm bg-muted text-muted-foreground"><FileText className="size-5" /></span>
             )}
             <span className="min-w-0 flex-1">
               <span className="block truncate font-medium">{name}</span>
               <span className="text-muted-foreground">{bytes(p.size)}</span>
             </span>
-            <Download className="size-4 shrink-0 text-muted-foreground group-hover:text-primary" />
+            <Download className="size-4 shrink-0 text-muted-foreground" />
           </a>
         );
       })}

@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { toast } from "sonner";
+import * as Drawer from "@radix-ui/react-dialog";
 import {
-  Archive, Ban, ChevronRight, FilePen, SlidersHorizontal, FolderPlus, Inbox, Loader2, Mail, MailOpen, Menu, PenSquare, RefreshCw, Search, Send,
-  ShieldAlert, Star, Trash2, Users, X, Folder,
+  Archive, ExternalLink, Folder, FolderPlus, Mail, MailOpen, Menu, MessagesSquare, Pencil, PenSquare, RefreshCw, ShieldAlert, Star, Trash2, Users, X,
 } from "lucide-react";
-import { NeedConnect, connectUrl, getSession, listen, reconnect, type Address, type Email, type Mailbox, type Role, type Session } from "@/lib/jmap";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { NeedConnect, connectUrl, getSession, listen, reconnect, type Address, type Email, type Mailbox, type Session } from "@/lib/jmap";
+import { ask } from "@/components/ask";
+import { Button, IconButton } from "@/components/ui/button";
+import { Checkbox, SearchInput } from "@/components/ui/input";
+import { MenuItem, MoreMenu } from "@/components/ui/menu";
+import { EmptyState, Kbd, Progress, Skeleton } from "@/components/ui/states";
+import { Segmented } from "@/components/ui/tabs";
 import { bytes, locale } from "@/lib/i18n";
 import { pageTitle } from "@/lib/site";
 import { cn } from "@/lib/utils";
@@ -18,12 +22,10 @@ import {
   createMailbox, deleteMailbox, destroyEmails, ensureMailbox, loadAllMailboxes, loadList, loadQuota, moveEmails, renameMailbox, setKeyword, threadMembers,
   type ListPage, type ListQuery, type Quota,
 } from "./mail-data";
-import { MessageList } from "./message-list";
+import { ListSkeleton, MessageList } from "./message-list";
 import { Reader, type ReplyMode, type ThreadAction } from "./reader";
+import { ROLE_ICON } from "./role-icon";
 
-const ROLE_ICON: Partial<Record<NonNullable<Role>, React.ComponentType<{ className?: string }>>> = {
-  inbox: Inbox, drafts: FilePen, sent: Send, archive: Archive, junk: ShieldAlert, trash: Trash2,
-};
 const EMPTY_PAGE: ListPage = { ids: [], total: 0, emails: [], threadSizes: {} };
 const MAIL_CAP = "urn:ietf:params:jmap:mail";
 
@@ -255,7 +257,8 @@ export function MailApp({ accountUrl }: { accountUrl: string | null }) {
         case "delete": {
           const trash = byRole(accountBoxes, "trash");
           if (box?.role === "trash" || !trash) {
-            if (!confirm(mailMessages().app.deleteForeverConfirm(threadIds.length))) return;
+            const m = mailMessages().app;
+            if (!(await ask.confirm({ title: m.deleteForeverTitle(threadIds.length), text: m.deleteForeverText, action: m.deleteForever, danger: true }))) return;
             await destroyEmails(session, accountId, members.filter(inBox).map((m) => m.id));
           } else {
             await moveEmails(session, accountId, members.filter(inBox), box?.id ?? null, trash.id);
@@ -337,7 +340,11 @@ export function MailApp({ accountUrl }: { accountUrl: string | null }) {
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
       const target = ev.target as HTMLElement;
-      if (compose || ev.ctrlKey || ev.metaKey || ev.altKey || target.closest("input,textarea,select,[contenteditable=true]")) return;
+      if (compose || ev.ctrlKey || ev.metaKey || ev.altKey || target.closest("input,textarea,select,[contenteditable=true],[role=dialog],[role=menu],[role=listbox]")) return;
+      // The arrows of a group of choices, such as the filter of the list, are its own; the letters stay shortcuts there
+      if (/^(Arrow|Home$|End$)/.test(ev.key) && target.closest("[role=radiogroup]")) return;
+      // Enter on a focused button or link is its own
+      if (ev.key === "Enter" && target.closest("button,a")) return;
       const list = page.emails;
       const at = list.findIndex((e) => e.threadId === (cursor ?? thread));
       const go = (i: number) => {
@@ -377,24 +384,35 @@ export function MailApp({ accountUrl }: { accountUrl: string | null }) {
   // --- Rendu -------------------------------------------------------------------------------------------------
   if (fatal) {
     return (
-      <div className="grid h-full place-items-center p-6">
-        <div className="max-w-md rounded-xl border bg-card p-8 text-center">
-          <Mail className="mx-auto mb-3 size-8 text-muted-foreground" />
-          <p className="font-medium">{t.app.unavailable}</p>
-          <p className="mt-1 text-sm text-muted-foreground">{fatal}</p>
-          <Button className="mt-4" onClick={() => location.assign(connectUrl())}>{t.app.retry}</Button>
-        </div>
-      </div>
+      <EmptyState icon={Mail} title={t.app.unavailable} hint={fatal} className="py-28" action={<Button variant="outline" onClick={() => location.assign(connectUrl())}>{t.app.retry}</Button>} />
     );
   }
+  const columns = "mx-auto flex h-full max-w-[1800px] min-h-0";
+  const aside = "hidden w-60 shrink-0 border-r lg:block";
+  const listColumn = "relative flex min-h-0 w-full min-w-0 flex-col border-r lg:w-[380px] lg:shrink-0 xl:w-[420px]";
   if (!session || !accountId) {
     return (
-      <div className="grid h-full place-items-center text-muted-foreground">
-        <Loader2 className="size-6 animate-spin" />
+      <div className={columns}>
+        <aside className={cn(aside, "p-3")}>
+          <Skeleton className="h-9 rounded-md" />
+          <div className="mt-6 grid gap-5 px-2">{[60, 45, 50, 40, 55].map((n, i) => <span key={i} style={{ width: `${n}%` }}><Skeleton className="h-3.5" /></span>)}</div>
+        </aside>
+        <section className={listColumn}>
+          <div className="grid h-25 shrink-0 content-start gap-3 border-b p-3"><Skeleton className="h-9 rounded-md" /><Skeleton className="h-5 w-32" /></div>
+          <div className="min-h-0 flex-1 overflow-hidden"><ListSkeleton /></div>
+        </section>
       </div>
     );
   }
 
+  const attempt = async (fn: () => Promise<unknown>) => {
+    try {
+      await fn();
+      await refreshBoxes([accountId]);
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  };
   const sidebar = (
     <Sidebar
       accountUrl={accountUrl}
@@ -413,111 +431,92 @@ export function MailApp({ accountUrl }: { accountUrl: string | null }) {
         setSearch("");
         nav({ a: acc === primary ? null : acc, m, t: null, q: null, f: null });
       }}
-      onCreate={async (name) => {
-        try {
-          await createMailbox(session, accountId, name, null);
-          await refreshBoxes([accountId]);
-        } catch (e) {
-          toast.error((e as Error).message);
-        }
-      }}
-      onRename={async (m, name) => {
-        try {
-          await renameMailbox(session, accountId, m.id, name);
-          await refreshBoxes([accountId]);
-        } catch (e) {
-          toast.error((e as Error).message);
-        }
-      }}
+      onCreate={(name) => attempt(() => createMailbox(session, accountId, name, null))}
+      onRename={(m, name) => attempt(() => renameMailbox(session, accountId, m.id, name))}
       onDelete={async (m) => {
-        if (!confirm(t.app.deleteFolderConfirm(m.name))) return;
-        try {
+        if (!(await ask.confirm({ title: t.app.deleteFolderTitle(m.name), text: t.app.deleteFolderText, action: t.sidebar.delete, danger: true }))) return;
+        void attempt(async () => {
           await deleteMailbox(session, accountId, m.id);
           if (mailboxId === m.id) nav({ m: null });
-          await refreshBoxes([accountId]);
-        } catch (e) {
-          toast.error((e as Error).message);
-        }
+        });
       }}
     />
   );
 
   const title = q ? t.app.searchTitle(q) : box ? mailboxName(box) : "";
   const selectedList = [...selected];
+  const allSelected = page.emails.length > 0 && page.emails.every((e) => selected.has(e.threadId));
   return (
-    <div className="mx-auto flex h-full max-w-[1800px] min-h-0">
+    <div className={columns}>
       {/* Barre latérale : fixe sur grand écran, tiroir ailleurs */}
-      <aside className="hidden w-60 shrink-0 border-r lg:block">{sidebar}</aside>
-      {drawer && (
-        <div className="fixed inset-0 z-40 lg:hidden" onClick={() => setDrawer(false)}>
-          <div className="absolute inset-0 bg-black/40" />
-          <aside className="absolute inset-y-0 left-0 w-[min(18rem,85vw)] border-r bg-background shadow-xl" onClick={(e) => e.stopPropagation()}>{sidebar}</aside>
-        </div>
-      )}
+      <aside className={aside}>{sidebar}</aside>
+      <Drawer.Root open={drawer} onOpenChange={setDrawer}>
+        <Drawer.Portal>
+          <Drawer.Overlay data-veil="" className="fixed inset-0 z-50 bg-black/50 data-[state=open]:animate-fade lg:hidden" />
+          <Drawer.Content aria-describedby={undefined} className="fixed inset-y-0 left-0 z-50 w-[min(18rem,85vw)] border-r bg-background shadow-dialog outline-none data-[state=open]:animate-fade lg:hidden">
+            <Drawer.Title className="sr-only">{t.app.folders}</Drawer.Title>
+            {sidebar}
+          </Drawer.Content>
+        </Drawer.Portal>
+      </Drawer.Root>
 
       {/* Liste */}
-      <section className={cn("flex min-h-0 w-full min-w-0 flex-col border-r lg:w-[380px] lg:shrink-0 xl:w-[420px]", thread && "hidden lg:flex")}>
-        <div className="shrink-0 border-b px-2 py-2 sm:px-3">
+      <section className={cn(listColumn, thread && "max-lg:hidden")}>
+        <div className="grid shrink-0 gap-2 border-b p-3">
           <div className="flex items-center gap-1.5">
-            <Button variant="ghost" size="icon" className="lg:hidden" aria-label={t.app.folders} onClick={() => setDrawer(true)}>
-              <Menu />
-            </Button>
+            <IconButton label={t.app.folders} className="-ml-1 size-9 lg:hidden" onClick={() => setDrawer(true)}><Menu /></IconButton>
             <form
-              className="relative min-w-0 flex-1"
+              role="search" className="min-w-0 flex-1"
               onSubmit={(e) => {
                 e.preventDefault();
                 nav({ q: search.trim() || null, t: null });
               }}
             >
-              <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input ref={searchRef} value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t.app.searchIn(account?.name)}
-                className="h-9 pr-8 pl-8" aria-label={t.app.search} type="search" enterKeyHint="search" />
-              {q && (
-                <button type="button" aria-label={t.app.clearSearch} className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
-                  onClick={() => {
-                    setSearch("");
-                    nav({ q: null });
-                  }}>
-                  <X className="size-4" />
-                </button>
-              )}
+              <SearchInput
+                ref={searchRef} value={search} placeholder={t.app.searchIn(account?.name)}
+                onChange={(v) => {
+                  setSearch(v);
+                  if (!v && q) nav({ q: null });
+                }}
+              />
             </form>
           </div>
-          <div className="mt-2 flex items-center gap-1.5 px-1">
-            <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">{title}</h2>
-            <div className="flex rounded-md border bg-card p-0.5 text-xs">
-              {(["all", "unread", "flagged"] as Filter[]).map((f) => (
-                <button key={f} type="button" onClick={() => nav({ f: f === "all" ? null : f, t: null })}
-                  className={cn("cursor-pointer rounded px-2 py-0.5", filter === f ? "bg-muted font-medium" : "text-muted-foreground hover:text-foreground")}>
-                  {t.app.filters[f]}
-                </button>
-              ))}
-            </div>
-            <Button variant="ghost" size="icon" className="size-7" aria-label={t.app.refresh} title={t.app.refresh} onClick={() => {
-              void reload(true);
-              refreshBoxes().catch(() => {});
-            }}>
-              <RefreshCw className={cn(loading && "animate-spin")} />
-            </Button>
-          </div>
-          {selected.size > 0 && (
-            <div className="mt-2 flex items-center gap-1 rounded-lg bg-primary/10 px-2 py-1 text-xs">
-              <button type="button" className="rounded p-1 hover:bg-primary/15" aria-label={t.app.clearSelection} onClick={() => setSelected(new Set())}><X className="size-3.5" /></button>
-              <span className="mr-auto font-medium">{t.app.selected(selected.size)}</span>
+          {/* The actions on a selection take the place of the title: nothing moves below */}
+          {selected.size > 0 ? (
+            <div className="flex h-9 items-center gap-0.5 pointer-coarse:h-10">
+              <label className="mr-auto flex min-w-0 items-center gap-2.5 pl-1 font-medium">
+                <Checkbox checked={allSelected} aria-label={t.list.selectAll} onChange={() => setSelected(allSelected ? new Set() : new Set(page.emails.map((e) => e.threadId)))} />
+                <span className="truncate">{t.app.selected(selected.size)}</span>
+              </label>
               {!readOnly && (
                 <>
-                  <BulkButton icon={MailOpen} label={t.app.markRead} onClick={async () => {
+                  {box?.role !== "archive" && <IconButton label={t.app.archive} onClick={() => act("archive", selectedList)}><Archive /></IconButton>}
+                  <IconButton label={t.app.delete} onClick={() => act("delete", selectedList)}><Trash2 /></IconButton>
+                  <IconButton label={t.app.markRead} onClick={async () => {
                     const members = await threadMembers(session, accountId, selectedList);
                     await setKeyword(session, accountId, members.map((m) => m.id), "$seen", true);
                     setPage((p) => ({ ...p, emails: p.emails.map((e) => (selected.has(e.threadId) ? { ...e, keywords: { ...e.keywords, $seen: true } } : e)) }));
                     refreshBoxes([accountId]).catch(() => {});
-                  }} />
-                  <BulkButton icon={Star} label={t.app.flag} onClick={() => act("flag", selectedList)} />
-                  {box?.role !== "archive" && <BulkButton icon={Archive} label={t.app.archive} onClick={() => act("archive", selectedList)} />}
-                  <BulkButton icon={Ban} label={t.app.spam} onClick={() => act("spam", selectedList)} />
-                  <BulkButton icon={Trash2} label={t.app.delete} onClick={() => act("delete", selectedList)} />
+                  }}><MailOpen /></IconButton>
+                  <MoreMenu label={t.reader.more}>
+                    <MenuItem icon={Star} onSelect={() => act("flag", selectedList)}>{t.app.flag}</MenuItem>
+                    <MenuItem icon={ShieldAlert} onSelect={() => act("spam", selectedList)}>{t.reader.reportSpam}</MenuItem>
+                  </MoreMenu>
                 </>
               )}
+              <IconButton label={t.app.clearSelection} onClick={() => setSelected(new Set())}><X /></IconButton>
+            </div>
+          ) : (
+            <div className="flex h-9 items-center gap-1 pl-1 pointer-coarse:h-10">
+              <h1 className="min-w-0 flex-1 truncate text-base font-semibold" title={title}>{title}</h1>
+              <Segmented label={t.app.filter} value={filter} onChange={(f) => nav({ f: f === "all" ? null : f, t: null })} className="h-8"
+                items={(["all", "unread", "flagged"] as const).map((f) => ({ value: f, label: t.app.filters[f] }))} />
+              <IconButton label={t.app.refresh} onClick={() => {
+                void reload(true);
+                refreshBoxes().catch(() => {});
+              }}>
+                <RefreshCw className={cn(loading && "animate-spin")} />
+              </IconButton>
             </div>
           )}
         </div>
@@ -534,21 +533,20 @@ export function MailApp({ accountUrl }: { accountUrl: string | null }) {
             loadingMore={loadingMore}
             onOpen={open}
             onToggle={toggle}
-            onToggleAll={() => setSelected((s) => (page.emails.every((e) => s.has(e.threadId)) ? new Set() : new Set(page.emails.map((e) => e.threadId))))}
             onFlag={(e) => act(e.keywords.$flagged ? "unflag" : "flag", [e.threadId])}
             onMore={more}
             empty={q ? t.app.noResults : filter === "unread" ? t.app.noUnread : filter === "flagged" ? t.app.noFlagged : t.app.emptyFolder}
           />
         </div>
         {/* Bouton flottant de rédaction sur mobile */}
-        <Button className="fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 size-14 rounded-full shadow-lg lg:hidden" size="icon" aria-label={t.app.newMessage}
+        <Button size="icon" className="absolute right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-10 size-14 rounded-full shadow-pop pointer-coarse:size-14 lg:hidden [&_svg]:size-5" variant="default" aria-label={t.app.newMessage}
           onClick={() => setCompose({ mode: "new" })}>
-          <PenSquare className="size-6" />
+          <PenSquare />
         </Button>
       </section>
 
       {/* Lecture */}
-      <main className={cn("min-h-0 min-w-0 flex-1", !thread && "hidden lg:block")}>
+      <main className={cn("min-h-0 min-w-0 flex-1", !thread && "max-lg:hidden")}>
         {thread ? (
           <Reader
             key={`${accountId}-${thread}`}
@@ -566,19 +564,16 @@ export function MailApp({ accountUrl }: { accountUrl: string | null }) {
             onLoaded={remember}
           />
         ) : (
-          <div className="grid h-full place-items-center p-8 text-center text-sm text-muted-foreground">
-            <div>
-              <Mail className="mx-auto mb-3 size-10 opacity-40" />
-              <p>{t.app.pickConversation}</p>
-              <p className="mt-4 hidden text-xs xl:block">
-                {t.app.shortcuts}{" "}
-                {SHORTCUTS.map(([keys, label], i) => (
-                  <span key={label}>
-                    {i > 0 && " · "}
-                    {keys.map((k, j) => <span key={k}>{j > 0 && "/"}<Kbd>{k}</Kbd></span>)} {t.app.keys[label]}
-                  </span>
+          <div className="grid h-full content-center justify-items-center p-8 text-center text-muted-foreground">
+            <MessagesSquare className="mb-3 size-6" />
+            <p className="font-medium text-foreground">{t.app.pickConversation}</p>
+            <div className="mt-8 hidden w-80 text-left xl:block pointer-coarse:hidden">
+              <h2 className="mb-2 text-xs font-medium">{t.app.shortcuts}</h2>
+              <ul className="divide-y border-y">
+                {SHORTCUTS.map(([keys, label]) => (
+                  <li key={label} className="flex h-8 items-center justify-between">{t.app.keys[label]}<span className="flex gap-1">{keys.map((k) => <Kbd key={k}>{k}</Kbd>)}</span></li>
                 ))}
-              </p>
+              </ul>
             </div>
           </div>
         )}
@@ -604,18 +599,6 @@ export function MailApp({ accountUrl }: { accountUrl: string | null }) {
   );
 }
 
-function Kbd({ children }: { children: React.ReactNode }) {
-  return <kbd className="rounded border bg-muted px-1 font-mono text-[10px]">{children}</kbd>;
-}
-
-function BulkButton({ icon: Icon, label, onClick }: { icon: React.ComponentType<{ className?: string }>; label: string; onClick: () => unknown }) {
-  return (
-    <button type="button" aria-label={label} title={label} onClick={() => void onClick()} className="rounded p-1.5 hover:bg-primary/15">
-      <Icon className="size-4" />
-    </button>
-  );
-}
-
 function Sidebar({ accountUrl, accounts, boxes, accountId, mailboxId, quota, readOnly, onCompose, onPick, onCreate, onRename, onDelete }: {
   accountUrl: string | null;
   accounts: [string, Session["accounts"][string]][];
@@ -631,78 +614,63 @@ function Sidebar({ accountUrl, accounts, boxes, accountId, mailboxId, quota, rea
   onDelete: (m: Mailbox) => void;
 }) {
   const t = useMailT();
-  const [creating, setCreating] = useState(false);
-  const [name, setName] = useState("");
   const list = sortMailboxes(boxes[accountId] ?? []);
+  const full = quota && quota.hardLimit > 0 ? (100 * quota.used) / quota.hardLimit : null;
+  const row = "flex h-8 w-full items-center gap-2.5 rounded-md pr-2 text-left transition-colors pointer-coarse:h-10 [&>svg]:size-4 [&>svg]:shrink-0";
   return (
     <div className="flex h-full flex-col">
-      <div className="p-3">
-        <Button className="w-full" onClick={onCompose}><PenSquare /> {t.sidebar.newMessage}</Button>
-      </div>
-      <nav className="min-h-0 flex-1 overflow-y-auto px-2 pb-3" aria-label={t.sidebar.nav}>
+      <div className="p-3"><Button className="w-full" onClick={onCompose}><PenSquare /> {t.sidebar.newMessage}</Button></div>
+      <nav className="min-h-0 flex-1 overflow-y-auto px-3 pb-3" aria-label={t.sidebar.nav}>
         {accounts.map(([id, acc]) => {
           const current = id === accountId;
           const unread = byRole(boxes[id] ?? [], "inbox")?.unreadEmails ?? 0;
           return (
-            <div key={id} className="mb-1">
-              <button type="button" onClick={() => onPick(id, null)}
-                className={cn("flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs font-semibold tracking-wide uppercase",
-                  current ? "text-foreground" : "text-muted-foreground hover:text-foreground")}
-                title={acc.name}>
-                {acc.isPersonal ? <Mail className="size-3.5 shrink-0" /> : <Users className="size-3.5 shrink-0" />}
-                <span className="min-w-0 flex-1 truncate normal-case">{acc.name}</span>
-                {!current && unread > 0 && <span className="rounded-full bg-primary px-1.5 text-[10px] text-primary-foreground">{unread}</span>}
-                {!current && <ChevronRight className="size-3.5 shrink-0" />}
-              </button>
+            <div key={id} className="mb-2">
+              {accounts.length > 1 && (
+                <button type="button" onClick={() => onPick(id, null)} aria-expanded={current} title={acc.name}
+                  className={cn(row, "pl-2", current ? "font-medium" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground")}>
+                  {acc.isPersonal ? <Mail /> : <Users />}
+                  <span className="min-w-0 flex-1 truncate">{acc.name}</span>
+                  {!current && unread > 0 && <span className="text-xs font-semibold text-link tabular-nums">{unread}</span>}
+                </button>
+              )}
               {current && (
-                <ul className="mt-0.5 grid gap-0.5">
+                <ul className="grid gap-0.5">
                   {list.map(({ box: m, depth }) => {
                     const Icon = (m.role && ROLE_ICON[m.role]) || Folder;
                     const count = m.role === "drafts" ? m.totalEmails : m.role === "sent" || m.role === "trash" || m.role === "junk" ? 0 : m.unreadEmails;
+                    const own = !m.role && !readOnly;
                     return (
                       <li key={m.id} className="group relative">
-                        <button type="button" onClick={() => onPick(id, m.id)}
-                          className={cn("flex w-full items-center gap-2 rounded-md py-1.5 pr-2 text-left text-sm transition-colors",
-                            mailboxId === m.id ? "bg-accent font-medium text-accent-foreground" : "text-foreground/80 hover:bg-muted")}
-                          style={{ paddingLeft: `${0.5 + depth * 0.9}rem` }}>
-                          <Icon className="size-4 shrink-0" />
+                        <button type="button" onClick={() => onPick(id, m.id)} aria-current={mailboxId === m.id ? "page" : undefined}
+                          className={cn(row, mailboxId === m.id ? "bg-accent font-medium text-accent-foreground" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground", own && "pointer-coarse:pr-11")}
+                          style={{ paddingLeft: `${0.5 + depth}rem` }}>
+                          <Icon />
                           <span className="min-w-0 flex-1 truncate">{mailboxName(m)}</span>
-                          {count > 0 && <span className={cn("text-xs tabular-nums", m.unreadEmails && m.role !== "drafts" ? "font-semibold text-primary" : "text-muted-foreground")}>{count}</span>}
+                          {count > 0 && <span className={cn("text-xs tabular-nums", m.unreadEmails && m.role !== "drafts" ? "font-semibold text-link" : "text-muted-foreground", own && "group-focus-within:invisible group-hover:invisible pointer-coarse:visible!")}>{count}</span>}
                         </button>
-                        {!m.role && !readOnly && (
-                          <div className="absolute top-1/2 right-1 hidden -translate-y-1/2 gap-0.5 bg-inherit group-hover:flex">
-                            <button type="button" className="rounded p-1 text-muted-foreground hover:bg-background hover:text-foreground" aria-label={t.sidebar.rename(m.name)}
-                              onClick={() => {
-                                const n = prompt(t.sidebar.renamePrompt, m.name)?.trim();
-                                if (n && n !== m.name) onRename(m, n);
-                              }}>
-                              <FilePen className="size-3.5" />
-                            </button>
-                            <button type="button" className="rounded p-1 text-muted-foreground hover:bg-background hover:text-destructive" aria-label={t.sidebar.delete(m.name)} onClick={() => onDelete(m)}>
-                              <Trash2 className="size-3.5" />
-                            </button>
-                          </div>
+                        {own && (
+                          <span className="absolute inset-y-0 right-0.5 flex items-center opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 has-data-[state=open]:opacity-100 pointer-coarse:opacity-100">
+                            <MoreMenu label={t.sidebar.actionsFor(m.name)} className="size-7">
+                              <MenuItem icon={Pencil} onSelect={async () => {
+                                const name = await ask.text({ title: t.sidebar.renameTitle(m.name), label: t.sidebar.folderName, value: m.name, action: t.sidebar.rename });
+                                if (name) onRename(m, name);
+                              }}>{t.sidebar.rename}</MenuItem>
+                              <MenuItem icon={Trash2} danger onSelect={() => onDelete(m)}>{t.sidebar.delete}</MenuItem>
+                            </MoreMenu>
+                          </span>
                         )}
                       </li>
                     );
                   })}
                   {!readOnly && (
                     <li>
-                      {creating ? (
-                        <form className="flex items-center gap-1 px-1 py-1" onSubmit={(e) => {
-                          e.preventDefault();
-                          if (name.trim()) onCreate(name.trim());
-                          setName("");
-                          setCreating(false);
-                        }}>
-                          <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={t.sidebar.folderName} className="h-8 text-sm"
-                            onBlur={() => !name.trim() && setCreating(false)} aria-label={t.sidebar.newFolderName} />
-                        </form>
-                      ) : (
-                        <button type="button" onClick={() => setCreating(true)} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-muted-foreground hover:bg-muted hover:text-foreground">
-                          <FolderPlus className="size-4" /> {t.sidebar.newFolder}
-                        </button>
-                      )}
+                      <button type="button" className={cn(row, "pl-2 text-muted-foreground hover:bg-muted/60 hover:text-foreground")} onClick={async () => {
+                        const name = await ask.text({ title: t.sidebar.newFolder, label: t.sidebar.folderName, action: t.sidebar.create });
+                        if (name) onCreate(name);
+                      }}>
+                        <FolderPlus /> {t.sidebar.newFolder}
+                      </button>
                     </li>
                   )}
                 </ul>
@@ -711,17 +679,19 @@ function Sidebar({ accountUrl, accounts, boxes, accountId, mailboxId, quota, rea
           );
         })}
       </nav>
-      {quota && quota.hardLimit > 0 && (
-        <div className="border-t px-4 py-3 text-xs text-muted-foreground">
-          <div className="mb-1 flex justify-between"><span>{t.sidebar.storage}</span><span className="tabular-nums">{bytes(quota.used)} / {bytes(quota.hardLimit)}</span></div>
-          <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-            <div className={cn("h-full rounded-full", quota.used / quota.hardLimit > 0.9 ? "bg-destructive" : "bg-primary")} style={{ width: `${Math.min(100, (100 * quota.used) / quota.hardLimit)}%` }} />
-          </div>
-        </div>
-      )}
-      {accountUrl && (
-        <div className="flex items-center gap-1 border-t px-3 py-2 text-[11px] text-muted-foreground">
-          <SlidersHorizontal className="size-3" /> {t.sidebar.rules} <a className="underline-offset-2 hover:underline" href={accountUrl} target="_blank" rel="noreferrer">{new URL(accountUrl).host}</a>
+      {(full !== null || accountUrl) && (
+        <div className="grid gap-3 border-t px-5 py-3.5 text-xs text-muted-foreground">
+          {full !== null && (
+            <div>
+              <Progress value={full} tone={full > 90 ? "danger" : "accent"} label={t.sidebar.storage} />
+              <p className="mt-1.5 tabular-nums">{t.sidebar.used(bytes(quota!.used), bytes(quota!.hardLimit))}</p>
+            </div>
+          )}
+          {accountUrl && (
+            <a className="flex items-center gap-1.5 rounded-sm underline-offset-3 hover:text-foreground hover:underline" href={accountUrl} target="_blank" rel="noreferrer" title={new URL(accountUrl).host}>
+              {t.sidebar.rules} <ExternalLink className="size-3.5" />
+            </a>
+          )}
         </div>
       )}
     </div>

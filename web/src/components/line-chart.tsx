@@ -8,8 +8,10 @@ export type Series = { name: string; color: string; values: (number | null)[] };
  * réticule + infobulle au survol. La légende n'apparaît qu'à partir de 2 séries.
  */
 export function LineChart({
-  ts, series, format, yMax, height = 160, area = true,
+  ts, series, format, label, yMax, height = 160, area = true,
 }: {
+  /** What the chart shows, for screen readers (the last values are added to it) */
+  label: string;
   ts: number[];
   series: Series[];
   format: (v: number) => string;
@@ -28,7 +30,7 @@ export function LineChart({
     return () => ro.disconnect();
   }, []);
 
-  const pad = { l: 52, r: 8, t: 8, b: 22 };
+  const pad = { l: 72, r: 8, t: 8, b: 24 };
   const w = width - pad.l - pad.r;
   const h = height - pad.t - pad.b;
   const max = useMemo(() => {
@@ -71,7 +73,9 @@ export function LineChart({
   });
 
   const ticksY = [0, 0.5, 1].map((f) => f * max);
-  const ticksX = timeTicks(t0, t1, Math.max(3, Math.floor(w / 70)));
+  const ticksX = timeTicks(t0, t1, Math.max(3, Math.floor(w / 80)));
+
+  const last = series.map((s) => [s.name, s.values.findLast((v) => v !== null)] as const).map(([n, v]) => `${n} ${v == null ? "–" : format(v)}`).join(", ");
 
   const onMove = (e: React.PointerEvent<SVGRectElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -84,33 +88,33 @@ export function LineChart({
   return (
     <div ref={box} className="relative">
       {series.length > 1 && (
-        <div className="mb-1 flex gap-3 text-xs text-muted-foreground">
+        <div className="mb-2 flex gap-4 text-xs text-muted-foreground">
           {series.map((s) => (
             <span key={s.name} className="flex items-center gap-1.5">
-              <span className="h-0.5 w-3 rounded-full" style={{ background: s.color }} /> {s.name}
+              <span className="size-2 rounded-full" style={{ background: s.color }} /> {s.name}
             </span>
           ))}
         </div>
       )}
-      <svg width={width} height={height} className="block overflow-visible">
+      <svg width={width} height={height} className="block overflow-visible" role="img" aria-label={`${label}. ${last}`}>
         {ticksY.map((v) => (
           <g key={v}>
-            <line x1={pad.l} x2={pad.l + w} y1={y(v)} y2={y(v)} className="stroke-border" strokeDasharray={v === 0 ? undefined : "2 4"} />
-            <text x={pad.l - 8} y={y(v)} dy="0.32em" textAnchor="end" className="fill-muted-foreground text-[10px] tabular-nums">{format(v)}</text>
+            <line x1={pad.l} x2={pad.l + w} y1={y(v)} y2={y(v)} className="stroke-border" />
+            <text x={pad.l - 12} y={y(v)} dy="0.32em" textAnchor="end" className="fill-muted-foreground text-xs tabular-nums">{format(v)}</text>
           </g>
         ))}
         {ticksX.map((t) => (
-          <text key={t} x={x(t)} y={height - 6} textAnchor="middle" className="fill-muted-foreground text-[10px]">{fmtTick(t, t1 - t0)}</text>
+          <text key={t} x={x(t)} y={height - 6} textAnchor="middle" className="fill-muted-foreground text-xs">{fmtTick(t, t1 - t0)}</text>
         ))}
         {area && paths.map((p, i) => <path key={`a${i}`} d={p.a} fill={series[i].color} opacity={series.length > 1 ? 0.08 : 0.14} />)}
         {paths.map((p, i) => (
-          <path key={`l${i}`} d={p.d} fill="none" stroke={series[i].color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+          <path key={`l${i}`} d={p.d} fill="none" stroke={series[i].color} strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />
         ))}
         {hover !== null && ts[hover] !== undefined && (
           <g>
             <line x1={x(ts[hover])} x2={x(ts[hover])} y1={pad.t} y2={pad.t + h} className="stroke-muted-foreground" strokeWidth={1} />
             {series.map((s) => s.values[hover] !== null && (
-              <circle key={s.name} cx={x(ts[hover])} cy={y(s.values[hover]!)} r={4} fill={s.color} className="stroke-card" strokeWidth={2} />
+              <circle key={s.name} cx={x(ts[hover])} cy={y(s.values[hover]!)} r={4} fill={s.color} className="stroke-card" strokeWidth={1.5} />
             ))}
           </g>
         )}
@@ -118,7 +122,7 @@ export function LineChart({
       </svg>
       {hover !== null && ts[hover] !== undefined && (
         <div
-          className="pointer-events-none absolute top-6 z-10 rounded-md border bg-card px-2.5 py-1.5 text-xs shadow-lg"
+          className="pointer-events-none absolute top-6 z-10 rounded-md border bg-popover px-2.5 py-1.5 text-xs shadow-pop"
           style={{ left: Math.min(x(ts[hover]) + 12, width - 170) }}
         >
           <div className="mb-0.5 text-muted-foreground">{dateTime(ts[hover] * 1000, { dateStyle: "short", timeStyle: "short" })}</div>
@@ -154,6 +158,6 @@ function timeTicks(t0: number, t1: number, n: number) {
 function fmtTick(t: number, span: number) {
   const d = new Date(t * 1000);
   return span > 2 * 86400
-    ? d.toLocaleDateString(locale(), { day: "2-digit", month: "2-digit" })
+    ? d.toLocaleDateString(locale(), { day: "numeric", month: "short" })
     : d.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
 }

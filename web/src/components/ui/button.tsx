@@ -1,31 +1,62 @@
 import { cva, type VariantProps } from "class-variance-authority";
+import { Loader2, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Tooltip } from "./tooltip";
 
 export const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring/60 disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0 cursor-pointer",
+  "inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-colors select-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground shadow-sm shadow-primary/20 hover:bg-primary/90",
-        secondary: "bg-muted text-foreground hover:bg-muted/70",
-        outline: "border bg-card hover:bg-muted",
-        ghost: "hover:bg-muted",
+        default: "bg-primary text-primary-foreground hover:bg-primary/90",
+        outline: "border border-input bg-card hover:bg-muted",
+        secondary: "bg-muted hover:bg-border/70",
+        ghost: "text-muted-foreground hover:bg-muted hover:text-foreground",
         destructive: "bg-destructive text-white hover:bg-destructive/90",
-        discord: "bg-[#5865F2] text-white shadow-lg shadow-[#5865F2]/30 hover:bg-[#4752C4]",
+        discord: "bg-[#5865F2] text-white hover:bg-[#4752C4]",
       },
       size: {
-        default: "h-9 px-4",
-        sm: "h-8 px-3 text-xs",
-        lg: "h-11 px-6 text-base",
-        icon: "size-8",
+        default: "h-9 px-3.5 pointer-coarse:h-10",
+        sm: "h-8 px-2.5 pointer-coarse:h-10 pointer-coarse:px-3",
+        lg: "h-11 px-5",
+        icon: "size-8 pointer-coarse:size-10",
       },
     },
     defaultVariants: { variant: "default", size: "default" },
   },
 );
 
-export function Button({
-  className, variant, size, ...props
-}: React.ComponentProps<"button"> & VariantProps<typeof buttonVariants>) {
-  return <button className={cn(buttonVariants({ variant, size }), className)} {...props} />;
+type ButtonProps = React.ComponentProps<"button"> & VariantProps<typeof buttonVariants>;
+
+/** `loading`: the button keeps its width and its label, the spinner takes the place of the icon */
+export function Button({ className, variant, size, loading, disabled, children, ...props }: ButtonProps & { loading?: boolean }) {
+  return (
+    <button
+      className={cn(buttonVariants({ variant, size }), loading && "[&>svg:not(.animate-spin)]:hidden", className)}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
+      {...props}
+    >
+      {loading && <Loader2 className="animate-spin" />}
+      {children}
+    </button>
+  );
+}
+
+/** Small "+ Add" at the end of a list of chips */
+export function AddButton({ children, className, ...props }: React.ComponentProps<"button">) {
+  return (
+    <Button type="button" variant="ghost" size="sm" className={cn("h-7 border border-dashed border-input px-2 pointer-coarse:h-10", className)} {...props}>
+      <Plus /> {children}
+    </Button>
+  );
+}
+
+/** Button without a visible text: its label is both read out and shown on hover and focus */
+export function IconButton({ label, hint, variant = "ghost", size = "icon", ...props }: ButtonProps & { label: string; hint?: string; loading?: boolean }) {
+  return (
+    <Tooltip text={hint ?? label}>
+      <Button type="button" variant={variant} size={size} aria-label={label} {...props} />
+    </Tooltip>
+  );
 }

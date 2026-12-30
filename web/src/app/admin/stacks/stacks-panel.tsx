@@ -1,86 +1,98 @@
-import { Link } from "@/lib/nav";
 import { useState } from "react";
-import { useRouter } from "@/lib/nav";
-import { ChevronRight, CloudDownload, Loader2, Plus, RefreshCw, RotateCw } from "lucide-react";
+import { Boxes, CloudDownload, Plus, RefreshCw, RotateCw, X } from "lucide-react";
 import { stackAction } from "../actions";
+import { ask } from "@/components/ask";
+import { PageHeader } from "@/components/page-header";
+import { StatusDot } from "@/components/status-dot";
 import { useAction } from "@/components/use-action";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { buttonVariants, IconButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { StatusDot } from "@/components/status-dot";
-import type { Stack } from "@/lib/types";
-import { dockerStatus, shortImage } from "@/lib/docker";
+import { codeClass } from "@/components/ui/code";
+import { MenuItem, MoreMenu } from "@/components/ui/menu";
+import { EmptyState } from "@/components/ui/states";
+import { dockerStatus } from "@/lib/docker";
 import { useT } from "@/lib/i18n";
+import { Link, useRouter } from "@/lib/nav";
+import type { Stack, StackContainer } from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+export const isFine = (c: Pick<StackContainer, "state" | "health">) => c.state === "running" && c.health !== "unhealthy";
 
 export function StacksPanel({ stacks }: { stacks: Stack[] }) {
-  const t = useT();
-  const router = useRouter();
-  const [refreshing, setRefreshing] = useState(false);
-  const total = stacks.flatMap((s) => s.containers);
-  const running = total.filter((c) => c.state === "running").length;
+  const t = useT().stacks;
+  const all = stacks.flatMap((s) => s.containers);
+  const add = <Link href="/admin/stacks/new" className={buttonVariants()}><Plus /> {t.newStack}</Link>;
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">
-          {t.stacks.panel.summary(stacks.length, <span key="running" className="text-foreground">{running}</span>, total.length)}
-        </p>
-        <div className="flex gap-2">
-          <Link href="/admin/stacks/new" className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-medium whitespace-nowrap text-primary-foreground hover:bg-primary/90 [&_svg]:size-4">
-            <Plus /> {t.stacks.newStack}
-          </Link>
-          <Button variant="outline" size="sm" disabled={refreshing} aria-label={t.stacks.refresh} title={t.stacks.refresh}
-            onClick={() => { setRefreshing(true); router.refresh(); setTimeout(() => setRefreshing(false), 800); }}>
-            <RefreshCw className={refreshing ? "animate-spin" : ""} /> <span className="hidden sm:inline">{t.stacks.refresh}</span>
-          </Button>
-        </div>
-      </div>
-      <div className="grid gap-4 md:grid-cols-2 [&>*]:min-w-0">
-        {stacks.map((s) => <StackCard key={s.name} stack={s} />)}
-      </div>
+      <PageHeader
+        title={t.title} description={t.panel.summary(stacks.length, all.filter((c) => c.state === "running").length, all.length)}
+        actions={<><RefreshButton />{add}</>}
+      />
+      <Card>
+        {stacks.length === 0
+          ? <EmptyState icon={Boxes} title={t.panel.empty} hint={t.panel.emptyHint} action={add} />
+          : <ul className="divide-y">{stacks.map((s) => <StackRow key={s.name} stack={s} />)}</ul>}
+      </Card>
     </>
   );
 }
 
-function StackCard({ stack }: { stack: Stack }) {
-  const t = useT();
+export function RefreshButton() {
+  const t = useT().common;
+  const router = useRouter();
+  const [spinning, setSpinning] = useState(false);
+  return (
+    <IconButton label={t.refresh} disabled={spinning} className="size-9 max-sm:order-last"
+      onClick={() => { setSpinning(true); router.refresh(); setTimeout(() => setSpinning(false), 800); }}>
+      <RefreshCw className={cn(spinning && "animate-spin")} />
+    </IconButton>
+  );
+}
+
+function StackRow({ stack }: { stack: Stack }) {
+  const t = useT().stacks;
   const { pending, run } = useAction();
   const [log, setLog] = useState<string | null>(null);
-  const healthy = stack.containers.length > 0 && stack.containers.every((c) => c.state === "running" && c.health !== "unhealthy");
+  const total = stack.containers.length;
+  const running = stack.containers.filter((c) => c.state === "running").length;
+  const failing = stack.containers.filter((c) => !isFine(c));
   return (
-    <Card className="min-w-0 p-4">
-      <div className="flex items-center gap-2 sm:gap-3">
-        <StatusDot up={healthy} pending={stack.containers.length === 0} />
-        <Link href={`/admin/stacks/${stack.name}`} className="group flex min-w-0 items-center gap-1 font-medium hover:text-primary" title={stack.name}>
-          <h3 className="truncate">{stack.name}</h3>
-          <ChevronRight className="size-4 shrink-0 text-muted-foreground transition group-hover:translate-x-0.5" />
-        </Link>
-        {stack.deployable && <Badge variant="outline" className="hidden shrink-0 sm:inline-flex">auto-deploy</Badge>}
-        <div className="ml-auto flex shrink-0 gap-1">
-          {stack.deployable && (
-            <Button variant="ghost" size="sm" disabled={pending} aria-label={t.stacks.deploy} title={t.stacks.panel.deployTitle}
-              onClick={() => confirm(t.stacks.panel.confirmDeploy(stack.name)) &&
-                run(() => stackAction(stack.name, "deploy"), (r) => setLog(r.log ?? null))}>
-              <CloudDownload /> <span className="hidden sm:inline">{t.stacks.deploy}</span>
-            </Button>
-          )}
-          <Button variant="ghost" size="sm" disabled={pending} aria-label={t.stacks.restart} title={t.stacks.panel.restartAllTitle}
-            onClick={() => confirm(t.stacks.panel.confirmRestartAll(stack.name)) && run(() => stackAction(stack.name, "restart"))}>
-            {pending ? <Loader2 className="animate-spin" /> : <RotateCw />} <span className="hidden sm:inline">{t.stacks.restart}</span>
-          </Button>
+    <li>
+      <div className="relative flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/40 sm:px-5">
+        <StatusDot up={failing.length === 0} pending={total === 0} />
+        <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 items-center gap-2">
+            {/* The whole row leads to the stack */}
+            <Link href={`/admin/stacks/${stack.name}`} className="truncate font-medium outline-none after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring" title={stack.name}>{stack.name}</Link>
+            {stack.deployable && <Badge variant="outline">{t.panel.autoDeploy}</Badge>}
+          </div>
+          {total > 1 && <p className="truncate text-xs text-muted-foreground">{stack.containers.map((c) => c.service).join(", ")}</p>}
+          {failing.map((c) => <p key={c.name} className="truncate text-xs text-destructive-text" title={c.status}>{total > 1 && `${c.service} · `}{dockerStatus(c.status)}</p>)}
         </div>
+        <span className="shrink-0 text-right text-muted-foreground tabular-nums">
+          {total === 0 ? t.panel.noContainers : t.panel.running(running, total)}
+          {total === 1 && failing.length === 0 && <span className="block text-xs">{dockerStatus(stack.containers[0].status)}</span>}
+        </span>
+        <span className="relative z-10">
+          <MoreMenu label={t.panel.actionsFor(stack.name)} loading={pending}>
+            <MenuItem icon={RotateCw} onSelect={async () => {
+              if (await ask.confirm({ title: t.restartTitle(stack.name), text: t.restartText, action: t.restart })) run(() => stackAction(stack.name, "restart"));
+            }}>{t.restart}</MenuItem>
+            {stack.deployable && (
+              <MenuItem icon={CloudDownload} onSelect={async () => {
+                if (await ask.confirm({ title: t.updateTitle(stack.name), text: t.updateText, action: t.update })) run(() => stackAction(stack.name, "deploy"), (r) => setLog(r.log ?? null));
+              }}>{t.update}</MenuItem>
+            )}
+          </MoreMenu>
+        </span>
       </div>
-      <ul className="mt-3 grid gap-1.5">
-        {stack.containers.map((c) => (
-          <li key={c.name} className="flex min-w-0 items-center gap-2 rounded-md bg-muted/50 px-2.5 py-1.5 text-xs">
-            <StatusDot up={c.state === "running" && c.health !== "unhealthy"} />
-            <span className="min-w-0 truncate font-medium sm:max-w-[45%] sm:shrink-0" title={c.name}>{c.name}</span>
-            <span className="hidden min-w-0 flex-1 truncate font-mono text-muted-foreground sm:block" title={c.image}>{shortImage(c.image)}</span>
-            <span className="ml-auto shrink-0 pl-1 whitespace-nowrap text-muted-foreground" title={c.status}>{dockerStatus(c.status)}</span>
-          </li>
-        ))}
-        {stack.containers.length === 0 && <li className="text-xs text-muted-foreground">{t.stacks.panel.noContainers}</li>}
-      </ul>
-      {log && <pre className="mt-3 max-h-48 overflow-auto rounded-md bg-muted p-2 font-mono text-[11px] whitespace-pre-wrap">{log}</pre>}
-    </Card>
+      {log && (
+        <div className="relative border-t">
+          <pre tabIndex={0} aria-label={t.panel.output} className={cn(codeClass, "max-h-56 overflow-auto px-4 py-3 pr-14 whitespace-pre-wrap sm:px-5")}>{log}</pre>
+          <IconButton label={t.panel.closeOutput} onClick={() => setLog(null)} className="absolute top-2 right-4"><X /></IconButton>
+        </div>
+      )}
+    </li>
   );
 }

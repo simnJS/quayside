@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { ExternalLink, Loader2, Plus, X } from "lucide-react";
+import { ExternalLink, X } from "lucide-react";
 import { envListAction } from "../actions";
+import { ask } from "@/components/ask";
 import { useAction } from "@/components/use-action";
-import { Avatar } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { UserPicker } from "@/components/user-picker";
+import { Avatar } from "@/components/ui/avatar";
+import { Button, buttonVariants, IconButton } from "@/components/ui/button";
+import { Section } from "@/components/ui/card";
 import { useT } from "@/lib/i18n";
 
 type Entry = { id: string; name: string | null; avatar: string | null };
@@ -13,57 +14,41 @@ type Entry = { id: string; name: string | null; avatar: string | null };
 export type IdList = { id: string; label: string; url: string | null; entries: Entry[] };
 
 export function ListPanel({ list }: { list: IdList }) {
-  const t = useT();
+  const t = useT().lists;
   const { pending, run } = useAction();
-  // Remounted after an addition: the picker starts empty again
-  const [round, setRound] = useState(0);
+  const [person, setPerson] = useState("");
   return (
-    <Card className="max-w-2xl">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          {list.label}
-          {list.url && (
-            <a href={list.url} target="_blank" rel="noreferrer" aria-label={t.lists.open(list.label)} className="text-muted-foreground hover:text-foreground">
-              <ExternalLink className="size-4" />
-            </a>
-          )}
-        </CardTitle>
-        <CardDescription>{t.lists.description}</CardDescription>
-      </CardHeader>
-      <CardContent className="grid gap-4">
-        <form
-          className="flex gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const id = String(new FormData(e.currentTarget).get("discordId") ?? "");
-            run(() => envListAction(list.id, "add", id), (r) => r.ok && setRound((n) => n + 1));
-          }}
-        >
-          <UserPicker key={round} name="discordId" size="md" raw discordIds className="flex-1" placeholder={t.lists.pickUser} />
-          <Button disabled={pending}>{pending ? <Loader2 className="animate-spin" /> : <Plus />} {t.lists.add}</Button>
-        </form>
-        <ul className="divide-y rounded-lg border">
-          {list.entries.map((a) => (
-            <li key={a.id} className="flex items-center gap-3 p-3">
-              <Avatar src={a.avatar} name={a.name ?? "?"} className="size-8" />
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-sm font-medium">{a.name ?? <span className="text-muted-foreground">{t.lists.noHubAccount}</span>}</div>
-                <div className="font-mono text-xs break-all text-muted-foreground">{a.id}</div>
-              </div>
-              <Button
-                variant="ghost" size="icon" disabled={pending} aria-label={t.lists.remove}
-                className="text-muted-foreground hover:text-destructive"
-                onClick={() => {
-                  if (confirm(t.lists.confirmRemove(a.name ?? a.id, list.label))) run(() => envListAction(list.id, "remove", a.id));
-                }}
-              >
-                {pending ? <Loader2 className="animate-spin" /> : <X />}
-              </Button>
-            </li>
-          ))}
-          {list.entries.length === 0 && <li className="p-6 text-center text-sm text-muted-foreground">{t.lists.empty}</li>}
-        </ul>
-      </CardContent>
-    </Card>
+    <Section
+      title={list.label} description={t.count(list.entries.length)}
+      actions={list.url && <a href={list.url} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "outline", size: "sm" })}>{t.open} <ExternalLink /></a>}
+    >
+      <ul className="divide-y border-t">
+        {list.entries.map((a) => (
+          <li key={a.id} className="flex min-h-14 items-center gap-3 px-4 py-2 sm:px-5">
+            <Avatar src={a.avatar} name={a.name ?? "?"} id={a.id} />
+            <div className="min-w-0 flex-1">
+              <div className="truncate font-medium">{a.name ?? <span className="font-normal text-muted-foreground">{t.noHubAccount}</span>}</div>
+              <div className="font-mono text-xs break-all text-muted-foreground">{a.id}</div>
+            </div>
+            <IconButton
+              label={t.remove(a.name ?? a.id)} disabled={pending}
+              onClick={async () => {
+                if (await ask.confirm({ title: t.removeTitle(a.name ?? a.id, list.label), text: t.restarts, action: t.removeAction, danger: true })) run(() => envListAction(list.id, "remove", a.id));
+              }}
+            >
+              <X />
+            </IconButton>
+          </li>
+        ))}
+        {list.entries.length === 0 && <li className="px-4 py-6 text-center text-muted-foreground">{t.empty}</li>}
+      </ul>
+      <form
+        className="flex gap-2 border-t bg-muted/40 px-4 py-3 sm:px-5"
+        onSubmit={(e) => { e.preventDefault(); run(() => envListAction(list.id, "add", person), (r) => r.ok && setPerson("")); }}
+      >
+        <div className="min-w-0 flex-1 sm:max-w-xs"><UserPicker value={person} onPick={setPerson} raw discordIds exclude={list.entries.map((e) => e.id)} label={t.pickUser} /></div>
+        <Button loading={pending} disabled={!person}>{t.add}</Button>
+      </form>
+    </Section>
   );
 }

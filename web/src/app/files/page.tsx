@@ -1,6 +1,9 @@
 import { usePage } from "@/lib/nav";
+import { FolderLock } from "lucide-react";
 import { Shell } from "@/components/header";
+import { PageHeader } from "@/components/page-header";
 import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/states";
 import { useT } from "@/lib/i18n";
 import { FilesPanel } from "./files-panel";
 
@@ -12,10 +15,8 @@ export default function FilesPage() {
   if (data.denied) {
     return (
       <Shell user={me}>
-        <Card className="p-10 text-center">
-          <p className="font-medium">{t.files.noAccess}</p>
-          <p className="mt-1 text-sm text-muted-foreground">{t.files.noAccessHint}</p>
-        </Card>
+        <PageHeader title={t.files.title} />
+        <Card><EmptyState icon={FolderLock} title={t.files.noAccess} hint={t.files.noAccessHint} /></Card>
       </Shell>
     );
   }

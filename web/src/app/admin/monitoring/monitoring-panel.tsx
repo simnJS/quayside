@@ -1,16 +1,22 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
-import { Bell, ChevronDown, ChevronRight, Cpu, HardDrive, Loader2, MemoryStick, Network, Send } from "lucide-react";
+import { ArrowDown, ChevronRight, Loader2, Send } from "lucide-react";
+import { isFine } from "../stacks/stacks-panel";
 import { alertsSave, alertsTest, metricsSeries, metricsSnapshot, type Range } from "./actions";
-import { useAction } from "@/components/use-action";
 import { LineChart } from "@/components/line-chart";
+import { PageHeader } from "@/components/page-header";
 import { StatusDot } from "@/components/status-dot";
+import { useAction } from "@/components/use-action";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input, Label } from "@/components/ui/input";
-import { bytes, locale, messages, pct, useT } from "@/lib/i18n";
+import { Card, Section } from "@/components/ui/card";
+import { Checkbox, Field, Input } from "@/components/ui/input";
+import { EmptyState, Progress, Skeleton } from "@/components/ui/states";
+import { Table, Td, Th, Tr } from "@/components/ui/table";
+import { Segmented } from "@/components/ui/tabs";
+import { dockerStatus } from "@/lib/docker";
+import { bytes, locale, pct, useT } from "@/lib/i18n";
+import type { AlertsConfig, MetricsSeries, MetricsSnapshot } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import type { AlertsConfig, ContainerSnap, MetricsSeries, MetricsSnapshot } from "@/lib/types";
 
 const RANGES: Range[] = ["1h", "24h", "7d", "30d"];
 const S1 = "var(--series-1)";
@@ -27,8 +33,7 @@ function column(s: MetricsSeries, name: string) {
 export function MonitoringPanel({ initialSnapshot, initialSeries, alerts }: {
   initialSnapshot: MetricsSnapshot; initialSeries: MetricsSeries; alerts: AlertsConfig;
 }) {
-  const t = useT();
-  const m = t.monitoring;
+  const m = useT().monitoring;
   const [snap, setSnap] = useState(initialSnapshot);
   const [range, setRange] = useState<Range>("24h");
   const [series, setSeries] = useState(initialSeries);
@@ -41,7 +46,7 @@ export function MonitoringPanel({ initialSnapshot, initialSeries, alerts }: {
 
   useEffect(() => {
     let stop = false;
-    const load = () => metricsSeries(range).then((s) => !stop && setSeries(s)).finally(() => !stop && setLoading(false));
+    const load = () => metricsSeries(range).then((s) => !stop && setSeries(s)).catch(() => {}).finally(() => !stop && setLoading(false));
     setLoading(true);
     load();
     // En 1 h et 24 h, les graphiques suivent la collecte
@@ -54,89 +59,76 @@ export function MonitoringPanel({ initialSnapshot, initialSeries, alerts }: {
   const h = snap.host;
 
   return (
-    <div className="grid gap-6 [&>*]:min-w-0">
-      {h ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Tile icon={Cpu} label="CPU" value={pct(h.cpu)} sub={m.load(num(h.load1, 2), snap.cores)} level={h.cpu} />
-          <Tile icon={MemoryStick} label="RAM" value={pct((100 * h.mem_used) / h.mem_total)} sub={`${bytes(h.mem_used)} / ${bytes(h.mem_total)}`} level={(100 * h.mem_used) / h.mem_total} />
-          <Tile icon={HardDrive} label={m.rootDisk} value={pct((100 * h.disk_used) / h.disk_total)} sub={`${bytes(h.disk_used)} / ${bytes(h.disk_total)}`} level={(100 * h.disk_used) / h.disk_total} />
-          <Tile icon={Network} label={m.network} value={`↓ ${rate(h.net_rx)}`} sub={`↑ ${rate(h.net_tx)}`} />
-        </div>
-      ) : (
-        <Card className="p-6 text-sm text-muted-foreground">{m.firstReadings}</Card>
-      )}
+    <>
+      <PageHeader
+        title={m.title} description={m.description}
+        actions={
+          <>
+            {loading && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
+            <Segmented label={m.range} value={range} onChange={setRange} items={RANGES.map((r) => ({ value: r, label: m.ranges[r] }))} />
+          </>
+        }
+      />
+      <div className="grid gap-4 [&>*]:min-w-0">
+        {h ? (
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+            <Tile label="CPU" value={pct(h.cpu)} sub={m.load(num(h.load1, 2), snap.cores)} level={h.cpu} />
+            <Tile label="RAM" value={pct((100 * h.mem_used) / h.mem_total)} sub={m.of(bytes(h.mem_used), bytes(h.mem_total))} level={(100 * h.mem_used) / h.mem_total} />
+            <Tile label={m.rootDisk} value={pct((100 * h.disk_used) / h.disk_total)} sub={m.of(bytes(h.disk_used), bytes(h.disk_total))} level={(100 * h.disk_used) / h.disk_total} />
+            <Tile label={m.network} value={rate(h.net_rx)} sub={m.sent(rate(h.net_tx))} />
+          </div>
+        ) : <Card><EmptyState title={m.firstReadings} /></Card>}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-lg font-semibold">{m.server}</h2>
-        {loading && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
-        <div className="ml-auto flex rounded-lg border bg-card p-0.5">
-          {RANGES.map((r) => (
-            <button key={r} type="button" onClick={() => setRange(r)}
-              className={cn("cursor-pointer rounded-md px-3 py-1 text-sm transition", range === r ? "bg-muted font-medium" : "text-muted-foreground hover:text-foreground")}>
-              {m.ranges[r]}
-            </button>
-          ))}
+        <div className="grid gap-4 xl:grid-cols-2 [&>*]:min-w-0">
+          <ChartCard title="CPU" desc={m.cpuDesc}>
+            <LineChart label="CPU" ts={ts} series={[{ name: "CPU", color: S1, values: column(series, "cpu") }]} format={pct} yMax={100} />
+          </ChartCard>
+          <ChartCard title="RAM" desc={memTotal ? m.ramUsedOf(bytes(memTotal)) : m.ramUsed}>
+            <LineChart label="RAM" ts={ts} series={[{ name: "RAM", color: S1, values: column(series, "mem_used") }]} format={bytes} yMax={memTotal || undefined} />
+          </ChartCard>
+          <ChartCard title={m.disk}>
+            <LineChart label={m.disk} ts={ts} series={[
+              { name: m.read, color: S1, values: column(series, "disk_read") },
+              { name: m.write, color: S2, values: column(series, "disk_write") },
+            ]} format={rate} area={false} />
+          </ChartCard>
+          <ChartCard title={m.network}>
+            <LineChart label={m.network} ts={ts} series={[
+              { name: m.inbound, color: S1, values: column(series, "net_rx") },
+              { name: m.outbound, color: S2, values: column(series, "net_tx") },
+            ]} format={rate} area={false} />
+          </ChartCard>
         </div>
-      </div>
-      <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
-        <ChartCard title="CPU" desc={m.cpuDesc}>
-          <LineChart ts={ts} series={[{ name: "CPU", color: S1, values: column(series, "cpu") }]} format={pct} yMax={100} />
-        </ChartCard>
-        <ChartCard title="RAM" desc={memTotal ? m.ramUsedOf(bytes(memTotal)) : m.ramUsed}>
-          <LineChart ts={ts} series={[{ name: "RAM", color: S1, values: column(series, "mem_used") }]} format={bytes} yMax={memTotal || undefined} />
-        </ChartCard>
-        <ChartCard title={m.disk} desc={m.diskDesc}>
-          <LineChart ts={ts} series={[
-            { name: m.read, color: S1, values: column(series, "disk_read") },
-            { name: m.write, color: S2, values: column(series, "disk_write") },
-          ]} format={rate} area={false} />
-        </ChartCard>
-        <ChartCard title={m.network} desc={m.networkDesc}>
-          <LineChart ts={ts} series={[
-            { name: m.inbound, color: S1, values: column(series, "net_rx") },
-            { name: m.outbound, color: S2, values: column(series, "net_tx") },
-          ]} format={rate} area={false} />
-        </ChartCard>
-      </div>
 
-      <Containers snap={snap} range={range} />
-      <Alerts initial={alerts} />
-    </div>
+        <Containers snap={snap} range={range} />
+        <Alerts initial={alerts} />
+      </div>
+    </>
   );
 }
 
-function Tile({ icon: Icon, label, value, sub, level }: {
-  icon: React.ComponentType<{ className?: string }>; label: string; value: string; sub: string; level?: number;
-}) {
-  const t = useT();
-  // Niveau : jauge neutre, couleurs d'état réservées aux dépassements (avec libellé)
+function Tile({ label, value, sub, level }: { label: string; value: string; sub: string; level?: number }) {
+  const t = useT().monitoring;
+  // The accent up to 75 %; state colours, always with their word, are for what needs a look
   const state = level === undefined ? null : level >= 90 ? "critical" : level >= 75 ? "high" : null;
   return (
     <Card className="p-4">
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Icon className="size-4" /> {label}
-        {state && <Badge variant={state === "critical" ? "danger" : "warning"} className="ml-auto">{t.monitoring.levels[state]}</Badge>}
+      <div className="flex h-5 items-center justify-between gap-2 text-muted-foreground">
+        <span className="truncate">{label}</span>
+        {state && <Badge variant={state === "critical" ? "danger" : "warning"}>{t.levels[state]}</Badge>}
       </div>
-      <div className="mt-1 text-2xl font-semibold tabular-nums">{value}</div>
-      <div className="text-xs text-muted-foreground tabular-nums">{sub}</div>
-      {level !== undefined && (
-        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
-          <div className={cn("h-full rounded-full", state === "critical" ? "bg-destructive" : state ? "bg-warning" : "bg-series-1")}
-            style={{ width: `${Math.min(100, level)}%` }} />
-        </div>
-      )}
+      <div className="mt-1 text-xl font-semibold tracking-tight tabular-nums sm:text-2xl">{value}</div>
+      <div className="mt-0.5 truncate text-xs text-muted-foreground tabular-nums" title={sub}>{sub}</div>
+      {level !== undefined && <Progress value={level} tone={state === "critical" ? "danger" : state ? "warning" : "accent"} className="mt-3" />}
     </Card>
   );
 }
 
-function ChartCard({ title, desc, children }: { title: string; desc: string; children: React.ReactNode }) {
+function ChartCard({ title, desc, children }: { title: string; desc?: string; children: React.ReactNode }) {
   return (
-    <Card>
-      <CardHeader className="pb-1">
-        <CardTitle className="text-sm">{title}</CardTitle>
-        <CardDescription className="text-xs">{desc}</CardDescription>
-      </CardHeader>
-      <CardContent>{children}</CardContent>
+    <Card className="p-4">
+      <h2 className="mb-3 flex flex-wrap items-baseline gap-x-2 font-semibold">{title}{desc && <span className="text-xs font-normal text-muted-foreground">{desc}</span>}</h2>
+      {children}
     </Card>
   );
 }
@@ -144,119 +136,97 @@ function ChartCard({ title, desc, children }: { title: string; desc: string; chi
 // --- Conteneurs ---------------------------------------------------------------------------------------
 
 function Containers({ snap, range }: { snap: MetricsSnapshot; range: Range }) {
-  const t = useT();
-  const m = t.monitoring.containers;
+  const t = useT().monitoring;
+  const m = t.containers;
   const [sort, setSort] = useState<"cpu" | "mem">("cpu");
   const [open, setOpen] = useState<string | null>(null);
   const rows = useMemo(
     () => [...snap.containers].sort((a, b) => (b[sort] ?? -1) - (a[sort] ?? -1) || a.name.localeCompare(b.name)),
     [snap.containers, sort],
   );
-  const down = snap.containers.filter((c) => c.state !== "running");
+  const running = snap.containers.filter((c) => c.state === "running").length;
+  const sortable = (k: "cpu" | "mem", label: string) => (
+    <Th aria-sort={sort === k ? "descending" : "none"}>
+      <button type="button" onClick={() => setSort(k)} title={m.sortBy(label)} className={cn("-mx-1.5 inline-flex h-7 items-center gap-1 rounded-sm px-1.5 hover:text-foreground pointer-coarse:h-10", sort === k && "text-foreground")}>
+        {label} <ArrowDown className={cn("size-3.5", sort !== k && "opacity-0")} />
+      </button>
+    </Th>
+  );
   return (
-    <Card className="overflow-hidden">
-      <CardHeader className="flex-row flex-wrap items-center justify-between gap-3">
-        <div>
-          <CardTitle>{m.title}</CardTitle>
-          <CardDescription>
-            {m.running(snap.containers.length - down.length, snap.containers.length)}
-            {down.length > 0 && m.stopped(down.map((c) => c.name).join(", "))}
-          </CardDescription>
-        </div>
-        <div className="flex rounded-lg border bg-card p-0.5 text-xs">
-          {(["cpu", "mem"] as const).map((k) => (
-            <button key={k} type="button" onClick={() => setSort(k)}
-              className={cn("cursor-pointer rounded-md px-2.5 py-1", sort === k ? "bg-muted font-medium" : "text-muted-foreground")}>
-              {m.sortBy(k === "cpu" ? "CPU" : "RAM")}
-            </button>
+    <Section title={m.title} description={m.running(running, snap.containers.length)} className="border-t">
+      <Table>
+        <thead>
+          <tr>
+            <Th>{m.container}</Th>
+            {sortable("cpu", "CPU")}
+            {sortable("mem", "RAM")}
+            <Th className="hidden text-right md:table-cell">{m.network}</Th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((c) => (
+            <Fragment key={c.name}>
+              {/* The row is the target of the mouse; the button is the one of the keyboard, and its click reaches the row */}
+              <Tr className="cursor-pointer hover:bg-muted/40" onClick={() => setOpen(open === c.name ? null : c.name)}>
+                <Td className="w-1/2 max-w-0">
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <button type="button" aria-expanded={open === c.name} aria-label={m.details(c.name)} className="hit -m-1 grid size-6 shrink-0 place-items-center rounded-sm text-muted-foreground">
+                      <ChevronRight className={cn("size-4 transition-transform", open === c.name && "rotate-90")} />
+                    </button>
+                    <StatusDot up={isFine(c)} />
+                    <span className="truncate font-medium" title={c.name}>{c.name}</span>
+                    {c.stack !== c.name && <span className="truncate text-xs text-muted-foreground max-lg:hidden">{c.stack}</span>}
+                    {!isFine(c) && <Badge variant="danger" className="max-sm:hidden" title={c.status}>{dockerStatus(c.status)}</Badge>}
+                  </span>
+                </Td>
+                <Td><Meter value={c.cpu} max={snap.cores * 100} label={c.cpu === undefined ? "–" : pct(c.cpu)} /></Td>
+                <Td><Meter value={c.mem} max={c.mem_limit} label={c.mem === undefined ? "–" : bytes(c.mem)} /></Td>
+                <Td className="hidden text-right whitespace-nowrap text-muted-foreground tabular-nums md:table-cell">
+                  {c.net_rx === undefined ? "–" : `${rate(c.net_rx)} / ${rate(c.net_tx ?? 0)}`}
+                </Td>
+              </Tr>
+              {open === c.name && (
+                <Tr className="border-t-0">
+                  <td colSpan={4} className="px-4 pt-2 pb-5 sm:px-5"><ContainerCharts name={c.name} range={range} cores={snap.cores} /></td>
+                </Tr>
+              )}
+            </Fragment>
           ))}
-        </div>
-      </CardHeader>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="border-y bg-muted/30 text-left text-xs text-muted-foreground">
-            <tr>
-              <th className="px-3 py-2 font-medium sm:px-4">{m.container}</th>
-              <th className="px-3 py-2 font-medium sm:px-4">CPU</th>
-              <th className="px-3 py-2 font-medium sm:px-4">RAM</th>
-              <th className="hidden px-4 py-2 text-right font-medium sm:table-cell">{m.network}</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y">
-            {rows.map((c) => (
-              <Fragment key={c.name}>
-                <tr className="cursor-pointer hover:bg-muted/40" onClick={() => setOpen(open === c.name ? null : c.name)}>
-                  <td className="px-3 py-2 sm:px-4">
-                    <div className="flex min-w-0 items-center gap-2 whitespace-nowrap">
-                      {open === c.name ? <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" /> : <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />}
-                      <StatusDot up={c.state === "running" && c.health !== "unhealthy"} />
-                      <span className="max-w-[8.5rem] truncate font-medium sm:max-w-none" title={c.name}>{c.name}</span>
-                      <span className="hidden text-xs text-muted-foreground sm:inline">{c.stack}</span>
-                      {c.state !== "running" && <Badge variant="danger">{c.state}</Badge>}
-                    </div>
-                  </td>
-                  <td className="px-3 py-2 sm:px-4"><Bar value={c.cpu} max={snap.cores * 100} label={c.cpu === undefined ? "–" : cores(c.cpu)} short={c.cpu === undefined ? "–" : pct(c.cpu)} /></td>
-                  <td className="px-3 py-2 sm:px-4"><Bar value={c.mem} max={c.mem_limit} label={c.mem === undefined ? "–" : bytes(c.mem)} /></td>
-                  <td className="hidden px-4 py-2 text-right text-xs whitespace-nowrap text-muted-foreground tabular-nums sm:table-cell">
-                    {c.net_rx === undefined ? "–" : `${rate(c.net_rx)} / ${rate(c.net_tx ?? 0)}`}
-                  </td>
-                </tr>
-                {open === c.name && (
-                  <tr>
-                    <td colSpan={4} className="bg-muted/20 px-4 py-3"><ContainerCharts name={c.name} range={range} cores={snap.cores} /></td>
-                  </tr>
-                )}
-              </Fragment>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </Card>
+        </tbody>
+      </Table>
+    </Section>
   );
 }
 
-function cores(cpuPct: number) {
-  // docker stats : 100 % = un cœur
-  const m = messages().monitoring.containers;
-  return cpuPct >= 100 ? m.cores(num(cpuPct / 100, 1)) : m.ofCore(pct(cpuPct));
-}
-
-function Bar({ value, max, label, short }: { value?: number; max?: number; label: string; short?: string }) {
-  const f = value !== undefined && max ? Math.min(1, value / max) : 0;
+function Meter({ value, max, label }: { value?: number; max?: number; label: string }) {
   return (
-    <div className="flex items-center gap-2 sm:min-w-36">
-      <div className="hidden h-1.5 w-20 overflow-hidden rounded-full bg-muted sm:block">
-        <div className="h-full rounded-full bg-series-1" style={{ width: `${f * 100}%` }} />
-      </div>
-      <span className="text-xs whitespace-nowrap tabular-nums" title={label}>
-        {short ? <><span className="sm:hidden">{short}</span><span className="hidden sm:inline">{label}</span></> : label}
-      </span>
+    <div className="flex items-center gap-2.5">
+      <Progress value={value !== undefined && max ? (100 * value) / max : 0} className="w-20 shrink-0 max-sm:hidden" />
+      <span className="whitespace-nowrap tabular-nums">{label}</span>
     </div>
   );
 }
 
 function ContainerCharts({ name, range, cores: n }: { name: string; range: Range; cores: number }) {
-  const t = useT();
-  const m = t.monitoring.containers;
+  const m = useT().monitoring.containers;
   const [s, setS] = useState<MetricsSeries | null>(null);
   useEffect(() => {
     let stop = false;
-    metricsSeries(range, name).then((r) => !stop && setS(r));
+    metricsSeries(range, name).then((r) => !stop && setS(r)).catch(() => {});
     return () => { stop = true; };
   }, [name, range]);
-  if (!s) return <p className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="size-3.5 animate-spin" /> {m.loading}</p>;
-  const ts = s.rows.map((r) => Number(r[0]));
-  const limit = Math.max(0, ...column(s, "mem_limit").map((v) => v ?? 0));
+  const ts = s?.rows.map((r) => Number(r[0])) ?? [];
+  const limit = s ? Math.max(0, ...column(s, "mem_limit").map((v) => v ?? 0)) : 0;
+  const chart = (title: string, col: "cpu" | "mem", format: (v: number) => string) => (
+    <div>
+      <p className="mb-2 text-xs text-muted-foreground">{title}</p>
+      {s ? <LineChart label={title} ts={ts} height={130} series={[{ name: col === "cpu" ? "CPU" : "RAM", color: S1, values: column(s, col) }]} format={format} /> : <Skeleton className="h-[130px]" />}
+    </div>
+  );
   return (
-    <div className="grid gap-4 md:grid-cols-2 [&>*]:min-w-0">
-      <div>
-        <p className="mb-1 text-xs text-muted-foreground">{m.cpuChart(n)}</p>
-        <LineChart ts={ts} height={130} series={[{ name: "CPU", color: S1, values: column(s, "cpu") }]} format={pct} />
-      </div>
-      <div>
-        <p className="mb-1 text-xs text-muted-foreground">{limit ? m.ramLimit(bytes(limit)) : "RAM"}</p>
-        <LineChart ts={ts} height={130} series={[{ name: "RAM", color: S1, values: column(s, "mem") }]} format={bytes} />
-      </div>
+    <div className="grid gap-5 md:grid-cols-2 [&>*]:min-w-0">
+      {chart(m.cpuChart(n), "cpu", pct)}
+      {chart(limit ? m.ramLimit(bytes(limit)) : "RAM", "mem", bytes)}
     </div>
   );
 }
@@ -264,61 +234,54 @@ function ContainerCharts({ name, range, cores: n }: { name: string; range: Range
 // --- Alertes Discord ----------------------------------------------------------------------------------
 
 function Alerts({ initial }: { initial: AlertsConfig }) {
-  const t = useT();
-  const m = t.monitoring.alerts;
+  const t = useT().monitoring;
+  const m = t.alerts;
   const { pending, run } = useAction();
   const [cfg, setCfg] = useState(initial);
   const [webhook, setWebhook] = useState(initial.webhook);
+  const number = (k: "cpu" | "mem" | "disk", field: "threshold" | "minutes", max: number, label: string) => (
+    <Input type="number" min={1} max={max} value={cfg[k][field]} disabled={!cfg[k].enabled} aria-label={label} className="w-18 px-2.5 tabular-nums"
+      onChange={(e) => setCfg({ ...cfg, [k]: { ...cfg[k], [field]: Number(e.target.value) } })} />
+  );
   const rule = (k: "cpu" | "mem" | "disk", label: string) => (
-    <div className="flex flex-wrap items-center gap-2 text-sm">
-      <label className="flex w-28 items-center gap-2">
-        <input type="checkbox" checked={cfg[k].enabled} onChange={(e) => setCfg({ ...cfg, [k]: { ...cfg[k], enabled: e.target.checked } })} className="accent-[var(--primary)]" />
-        {label}
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-2 py-2.5">
+      <label className="flex min-h-9 w-24 pointer-coarse:min-h-10 items-center gap-2.5 font-medium">
+        <Checkbox checked={cfg[k].enabled} onChange={(e) => setCfg({ ...cfg, [k]: { ...cfg[k], enabled: e.target.checked } })} /> {label}
       </label>
-      <span className="text-muted-foreground">{m.above}</span>
-      <Input type="number" min={1} max={100} value={cfg[k].threshold} className="h-8 w-20"
-        onChange={(e) => setCfg({ ...cfg, [k]: { ...cfg[k], threshold: Number(e.target.value) } })} />
-      <span className="text-muted-foreground">{m.pctFor}</span>
-      <Input type="number" min={1} max={120} value={cfg[k].minutes} className="h-8 w-20"
-        onChange={(e) => setCfg({ ...cfg, [k]: { ...cfg[k], minutes: Number(e.target.value) } })} />
-      <span className="text-muted-foreground">{m.min}</span>
+      <span className="flex items-center gap-2 text-muted-foreground">
+        {m.above} {number(k, "threshold", 100, m.thresholdOf(label))} {m.pctFor} {number(k, "minutes", 120, m.minutesOf(label))} {m.min}
+      </span>
       {cfg.active.includes(k) && <Badge variant="danger">{m.active}</Badge>}
     </div>
   );
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2"><Bell className="size-4 text-primary" /> {m.title}</CardTitle>
-        <CardDescription>{m.desc}</CardDescription>
-      </CardHeader>
-      <CardContent className="grid gap-4">
-        <div className="grid gap-1.5">
-          <Label htmlFor="webhook">{m.webhook}</Label>
-          <Input id="webhook" value={webhook} onChange={(e) => setWebhook(e.target.value)} placeholder="https://discord.com/api/webhooks/..." className="font-mono text-xs" />
-        </div>
-        <label className="flex items-center gap-2 text-sm font-medium">
-          <input type="checkbox" checked={cfg.enabled} onChange={(e) => setCfg({ ...cfg, enabled: e.target.checked })} className="accent-[var(--primary)]" />
-          {m.enabled}
-        </label>
-        <div className={cn("grid gap-2.5", !cfg.enabled && "opacity-50")}>
-          {rule("cpu", "CPU")}
-          {rule("mem", "RAM")}
-          {rule("disk", t.monitoring.disk)}
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={cfg.containers.enabled} onChange={(e) => setCfg({ ...cfg, containers: { enabled: e.target.checked } })} className="accent-[var(--primary)]" />
-            {m.containers}
+    <Section title={m.title} description={m.desc} className="border-t">
+      <form onSubmit={(e) => { e.preventDefault(); run(() => alertsSave({ ...cfg, webhook })); }}>
+        <div className="grid gap-4 px-4 py-4 sm:px-5">
+          <Field label={m.webhook} hint={m.webhookHint} className="max-w-xl">
+            {(id, help) => <Input id={id} aria-describedby={help} value={webhook} onChange={(e) => setWebhook(e.target.value)} placeholder="https://discord.com/api/webhooks/…" autoComplete="off" spellCheck={false} />}
+          </Field>
+          <label className="flex min-h-9 items-center gap-2.5 font-medium pointer-coarse:min-h-10">
+            <Checkbox checked={cfg.enabled} onChange={(e) => setCfg({ ...cfg, enabled: e.target.checked })} /> {m.enabled}
           </label>
+          <fieldset disabled={!cfg.enabled} className="min-w-0 divide-y border-y disabled:opacity-50">
+            <legend className="sr-only">{m.rules}</legend>
+            {rule("cpu", "CPU")}
+            {rule("mem", "RAM")}
+            {rule("disk", t.disk)}
+            <label className="flex min-h-14 items-center gap-2.5 py-2.5 font-medium">
+              <Checkbox checked={cfg.containers.enabled} onChange={(e) => setCfg({ ...cfg, containers: { enabled: e.target.checked } })} /> {m.containers}
+            </label>
+          </fieldset>
         </div>
-        <div className="flex gap-2">
-          <Button disabled={pending} onClick={() => run(() => alertsSave({ ...cfg, webhook }))}>
-            {pending ? <Loader2 className="animate-spin" /> : null} {m.save}
-          </Button>
-          <Button variant="outline" disabled={pending || !(cfg.webhookSet || webhook)} onClick={() => run(async () => {
+        <div className="flex justify-end gap-2 border-t bg-muted/40 px-4 py-3 sm:px-5">
+          <Button type="button" variant="outline" disabled={pending || !(cfg.webhookSet || webhook)} onClick={() => run(async () => {
             const saved = await alertsSave({ ...cfg, webhook });
             return saved.ok ? alertsTest() : saved;
           })}><Send /> {m.test}</Button>
+          <Button loading={pending}>{m.save}</Button>
         </div>
-      </CardContent>
-    </Card>
+      </form>
+    </Section>
   );
 }

@@ -1,8 +1,10 @@
 export default {
-  notFound: "Cette page est introuvable.",
+  notFound: "Page introuvable",
+  notFoundHint: "L'adresse est incorrecte, ou la page n'existe plus.",
+  backHome: (site: string) => `Revenir à ${site}`,
   notFoundTitle: "404 : page introuvable",
   loadFailed: "Impossible de charger cette page",
-  server: "Erreur côté serveur.",
+  server: "Le serveur a rencontré une erreur.",
   /** Message des pages admin quand le serveur n'en donne pas */
-  serverDetail: "Erreur côté serveur (agent ou serveur d'identité injoignable).",
+  serverDetail: "L'agent de la machine ou le serveur d'identité ne répond pas.",
 };

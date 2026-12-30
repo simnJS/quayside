@@ -1,26 +1,33 @@
 import { useEffect, useRef, useState } from "react";
-import { Home, Loader2, MailPlus, Trash2, X } from "lucide-react";
-import { toast } from "sonner";
+import { AtSign, Home, MailPlus, Mailbox, Trash2 } from "lucide-react";
 import { mailAccessAction, mailAliasAction, mailDeleteAction, type MailboxKind } from "../actions";
+import { ask } from "@/components/ask";
+import { PageHeader } from "@/components/page-header";
 import { useAction } from "@/components/use-action";
-import { Avatar } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { UserPicker } from "@/components/user-picker";
+import { Badge } from "@/components/ui/badge";
+import { AddButton, Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Chip, PersonChip } from "@/components/ui/chip";
+import { SearchInput } from "@/components/ui/input";
+import { MenuItem, MenuSeparator, MoreMenu } from "@/components/ui/menu";
+import { EmptyState, Kbd } from "@/components/ui/states";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { CreateMailboxDialog, KIND_ICON, Kbd } from "./create-mailbox";
+import { CreateMailboxDialog, KIND_ICON } from "./create-mailbox";
 
 type Person = { discordId: string; name: string; avatar: string | null; home: boolean };
 export type Box = {
   id: string; address: string; description: string | null; aliases: string[]; people: Person[]; kind: MailboxKind;
 };
 
+/** Below, everything is in sight */
+const SEARCH_FROM = 10;
+
 export function MailPanel({ boxes, domains, homes }: { boxes: Box[]; domains: string[]; homes: Record<string, string> }) {
-  const t = useT();
+  const t = useT().mailAdmin;
   const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
   // Boîte tout juste créée, mise en avant quelques secondes dans la liste une fois le formulaire fermé
   const [created, setCreated] = useState<string | null>(null);
   const [fresh, setFresh] = useState<string | null>(null);
@@ -34,7 +41,7 @@ export function MailPanel({ boxes, domains, homes }: { boxes: Box[]; domains: st
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
-      if (open || e.ctrlKey || e.metaKey || e.altKey || target.closest("input,textarea,select,[contenteditable=true],[role=dialog]")) return;
+      if (open || e.ctrlKey || e.metaKey || e.altKey || target.closest("input,textarea,select,[contenteditable=true],[role=dialog],[role=menu],[role=listbox]")) return;
       if (e.key === "n" || e.key === "N") {
         e.preventDefault();
         setOpen(true);
@@ -44,25 +51,17 @@ export function MailPanel({ boxes, domains, homes }: { boxes: Box[]; domains: st
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
+  const s = q.trim().toLowerCase();
+  const shown = boxes.filter((b) => !s || [b.address, b.description ?? "", ...b.aliases, ...b.people.map((p) => p.name)].some((x) => x.toLowerCase().includes(s)));
+  const create = <Button onClick={() => setOpen(true)}><MailPlus /> {t.create.open} <Kbd className="-mr-1 border-primary-foreground/40 bg-transparent text-primary-foreground pointer-coarse:hidden">N</Kbd></Button>;
   return (
     <>
+      <PageHeader title={t.title} description={t.description} actions={create} />
+      {boxes.length >= SEARCH_FROM && <SearchInput value={q} onChange={setQ} placeholder={t.search} className="mb-4 sm:w-72" />}
       <Card>
-        <CardHeader className="flex-row flex-wrap items-start gap-3">
-          <div className="grid min-w-0 flex-1 gap-1">
-            <CardTitle>{t.mailAdmin.title}</CardTitle>
-            <CardDescription>{t.mailAdmin.description}</CardDescription>
-            <p className="text-xs text-muted-foreground">{t.mailAdmin.count(boxes.length, domains.length)}</p>
-          </div>
-          <Button onClick={() => setOpen(true)} title={t.mailAdmin.create.shortcut} className="max-sm:w-full">
-            <MailPlus /> {t.mailAdmin.create.open}
-            <Kbd className="ml-1 border-primary-foreground/30 bg-primary-foreground/15 text-primary-foreground max-sm:hidden">N</Kbd>
-          </Button>
-        </CardHeader>
-        <CardContent className="p-0">
-          <ul className="divide-y border-t">
-            {boxes.map((b) => <BoxRow key={b.id} box={b} fresh={b.address === fresh} />)}
-          </ul>
-        </CardContent>
+        {shown.length === 0
+          ? <EmptyState icon={Mailbox} title={boxes.length ? t.noMatch : t.empty} hint={!boxes.length && t.emptyHint} />
+          : <ul className="divide-y">{shown.map((b) => <BoxRow key={b.id} box={b} fresh={b.address === fresh} />)}</ul>}
       </Card>
       <CreateMailboxDialog
         open={open}
@@ -81,99 +80,65 @@ export function MailPanel({ boxes, domains, homes }: { boxes: Box[]; domains: st
 }
 
 function BoxRow({ box, fresh }: { box: Box; fresh: boolean }) {
-  const t = useT();
+  const t = useT().mailAdmin;
   const { pending, run } = useAction();
-  const [alias, setAlias] = useState("");
   const row = useRef<HTMLLIElement>(null);
   useEffect(() => {
-    if (fresh) row.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+    if (fresh) row.current?.scrollIntoView({ block: "center" });
   }, [fresh]);
   const KindIcon = KIND_ICON[box.kind] ?? KIND_ICON.shared;
+  const addAlias = async () => {
+    const alias = await ask.text({ title: t.addAliasTitle(box.address), label: t.alias, placeholder: t.aliasPlaceholder(box.address.slice(box.address.indexOf("@"))), hint: t.aliasHint, action: t.addAlias });
+    if (alias) run(() => mailAliasAction(box.id, alias, "add"));
+  };
+  const line = "flex min-w-0 flex-wrap items-center gap-1.5";
+  const label = "w-14 shrink-0 text-xs text-muted-foreground";
   return (
-    <li
-      ref={row}
-      className={cn(
-        "grid min-w-0 gap-2.5 p-4 transition-colors duration-1000 [&>*]:min-w-0",
-        fresh && "bg-primary/[0.08] duration-200",
-      )}
-    >
-      <div className="flex items-start gap-3">
-        <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="truncate font-medium" title={box.address}>{box.address}</span>
-            <Badge variant="outline" className="shrink-0 gap-1 px-1.5 py-0 text-[11px]" title={t.mailAdmin.kinds[box.kind]?.description}>
-              <KindIcon className="size-3" /> {t.mailAdmin.kinds[box.kind]?.title}
-            </Badge>
-          </div>
-          {box.description && box.description !== box.address && (
-            <div className="truncate text-xs text-muted-foreground">{box.description}</div>
-          )}
+    <li ref={row} className={cn("grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-3 px-4 py-4 transition-colors sm:px-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto]", fresh && "bg-accent")}>
+      <div className="min-w-0">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="truncate font-medium" title={box.address}>{box.address}</span>
+          <Badge variant="outline" title={t.kinds[box.kind]?.description}><KindIcon /> {t.kinds[box.kind]?.title}</Badge>
         </div>
-        <Button
-          variant="ghost" size="icon" disabled={pending}
-          className="text-muted-foreground hover:text-destructive"
-          aria-label={t.mailAdmin.deleteLabel(box.address)} title={t.mailAdmin.deleteBox}
-          onClick={() => {
-            const typed = prompt(t.mailAdmin.deletePrompt(box.address, box.people.map((p) => p.name)));
-            if (typed?.trim().toLowerCase() === box.address) run(() => mailDeleteAction(box.address));
-            else if (typed !== null) toast.error(t.mailAdmin.addressMismatch);
-          }}
-        >
-          <Trash2 />
-        </Button>
+        {box.description && box.description !== box.address && <div className="mt-0.5 truncate text-muted-foreground">{box.description}</div>}
       </div>
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-xs text-muted-foreground">{t.mailAdmin.access}</span>
-        {box.people.map((p) => (
-          <span
-            key={p.discordId}
-            className="flex items-center gap-1.5 rounded-full border bg-background/50 py-0.5 pr-1 pl-0.5 text-xs"
-            title={p.home ? t.mailAdmin.homeTitle(p.name) : t.mailAdmin.sharedTitle(p.name)}
-          >
-            <Avatar src={p.avatar} name={p.name} className="size-5" />
-            {p.name}
-            {p.home && <Home className="size-3 text-muted-foreground" />}
-            <button
-              type="button" disabled={pending} aria-label={t.mailAdmin.removeLabel(p.name)}
-              className="cursor-pointer rounded-full p-0.5 text-muted-foreground hover:text-destructive"
-              onClick={() => confirm(t.mailAdmin.confirmUnassign(box.address, p.name)) &&
-                run(() => mailAccessAction(box.address, "remove", p.discordId))}
+      <div className="grid min-w-0 gap-2 max-xl:order-last max-xl:col-span-2">
+        <div className={line}>
+          <span className={label}>{t.access}</span>
+          {box.people.map((p) => (
+            <PersonChip
+              key={p.discordId} name={p.name} avatar={p.avatar} id={p.discordId} disabled={pending}
+              title={p.home ? t.homeTitle(p.name) : t.sharedTitle(p.name)} removeLabel={t.removeLabel(p.name)}
+              onRemove={async () => {
+                if (await ask.confirm({ title: t.unassignTitle(p.name, box.address), text: p.home ? t.unassignHome : undefined, action: t.unassign, danger: true })) run(() => mailAccessAction(box.address, "remove", p.discordId));
+              }}
             >
-              <X className="size-3" />
-            </button>
-          </span>
-        ))}
-        {box.people.length === 0 && <span className="text-xs text-warning">{t.mailAdmin.nobody}</span>}
-        <UserPicker
-          className="w-44"
-          exclude={box.people.map((p) => p.discordId)}
-          onPick={(id) => run(() => mailAccessAction(box.address, "add", id))}
-        />
-        {pending && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
+              {p.home && <Home className="size-3.5 shrink-0 text-muted-foreground" aria-label={t.homeTitle(p.name)} />}
+            </PersonChip>
+          ))}
+          {box.people.length === 0 && <span className="mr-1 text-warning-text">{t.nobody}</span>}
+          <UserPicker disabled={pending} exclude={box.people.map((p) => p.discordId)} onPick={(id) => run(() => mailAccessAction(box.address, "add", id))} />
+        </div>
+        {box.aliases.length > 0 && <div className={line}>
+          <span className={label}>{t.aliases}</span>
+          {box.aliases.map((a) => (
+            <Chip key={a} disabled={pending} removeLabel={t.removeLabel(a)} onRemove={async () => {
+              if (await ask.confirm({ title: t.removeAliasTitle(a), text: t.removeAliasText, action: t.removeAlias, danger: true })) run(() => mailAliasAction(box.id, a, "remove"));
+            }}><span className="truncate">{a}</span></Chip>
+          ))}
+          <AddButton disabled={pending} onClick={addAlias}>{t.addAlias}</AddButton>
+        </div>}
       </div>
-      <div className="flex flex-wrap items-center gap-1.5">
-        {box.aliases.map((a) => (
-          <Badge key={a} variant="outline" className="pr-1">
-            {a}
-            <button
-              type="button" aria-label={t.mailAdmin.removeLabel(a)} disabled={pending}
-              className="cursor-pointer rounded-full p-0.5 opacity-60 hover:opacity-100"
-              onClick={() => confirm(t.mailAdmin.confirmRemoveAlias(a)) && run(() => mailAliasAction(box.id, a, "remove"))}
-            >
-              <X className="size-3" />
-            </button>
-          </Badge>
-        ))}
-        <form
-          className="flex items-center gap-1"
-          onSubmit={(e) => {
-            e.preventDefault();
-            run(() => mailAliasAction(box.id, alias, "add"), (r) => r.ok && setAlias(""));
-          }}
-        >
-          <Input value={alias} onChange={(e) => setAlias(e.target.value)} placeholder={t.mailAdmin.addAlias} className="h-6 w-36 rounded-full px-2 text-xs" />
-        </form>
-      </div>
+      <MoreMenu label={t.actionsFor(box.address)} loading={pending} className="-mt-1 -mr-1.5">
+        <MenuItem icon={AtSign} onSelect={addAlias}>{t.newAlias}</MenuItem>
+        <MenuSeparator />
+        <MenuItem icon={Trash2} danger onSelect={async () => {
+          if (await ask.confirm({
+            title: t.deleteTitle(box.address), text: t.deleteText(box.people.map((p) => p.name)), action: t.deleteBox, danger: true,
+            type: { value: box.address, label: t.deleteType },
+          })) run(() => mailDeleteAction(box.address));
+        }}>{t.deleteBox}</MenuItem>
+      </MoreMenu>
     </li>
   );
 }

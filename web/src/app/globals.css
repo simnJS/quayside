@@ -2,92 +2,186 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Design tokens. Same values in idp/static/pages.css (sign-in pages): change both.
+   Fills and texts are separate tokens where one colour cannot do both with an AA contrast. */
 :root {
-  /* Polices Geist (posées auparavant par next/font, mêmes fichiers dans src/fonts) */
   --font-geist: "Geist", "Geist Fallback";
   --font-geist-mono: "Geist Mono", "Geist Mono Fallback";
+
   --background: oklch(0.985 0.002 270);
-  --foreground: oklch(0.2 0.02 270);
+  --foreground: oklch(0.21 0.015 270);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.2 0.02 270);
-  --muted: oklch(0.955 0.006 270);
-  --muted-foreground: oklch(0.5 0.02 270);
-  --border: oklch(0.91 0.008 270);
-  --input: oklch(0.91 0.008 270);
-  --primary: oklch(0.56 0.2 274);
-  --primary-foreground: oklch(0.99 0 0);
-  --accent: oklch(0.95 0.02 274);
-  --accent-foreground: oklch(0.35 0.12 274);
-  --destructive: oklch(0.58 0.22 25);
-  --success: oklch(0.65 0.17 152);
-  --warning: oklch(0.75 0.16 75);
+  --popover: oklch(1 0 0);
+  --muted: oklch(0.962 0.004 270);
+  --muted-foreground: oklch(0.49 0.018 270);
+  --border: oklch(0.915 0.006 270);
+  --input: oklch(0.86 0.009 270);
+
+  --primary: oklch(0.53 0.21 274);
+  --primary-foreground: oklch(1 0 0);
+  --link: oklch(0.5 0.21 274);
+  --accent: oklch(0.955 0.02 274);
+  --accent-foreground: oklch(0.42 0.18 274);
   --ring: oklch(0.56 0.2 274);
-  --radius: 0.75rem;
-  /* Graphiques : palette de référence validée (dataviz), créneaux 1 et 2 */
-  --series-1: #2a78d6;
-  --series-2: #eb6834;
+
+  /* `--x`: dots, bars, borders; `--x-text`: words and icons; `--x-soft`: background behind them */
+  --success: oklch(0.65 0.16 152);
+  --success-text: oklch(0.48 0.12 152);
+  --success-soft: oklch(0.955 0.035 152);
+  --warning: oklch(0.75 0.15 75);
+  --warning-text: oklch(0.5 0.11 70);
+  --warning-soft: oklch(0.965 0.045 85);
+  --destructive: oklch(0.55 0.21 27);
+  --destructive-text: oklch(0.52 0.2 27);
+  --destructive-soft: oklch(0.96 0.022 20);
+
+  /* Charts: the accent, then a hue that differs from it in lightness too */
+  --series-1: oklch(0.56 0.2 274);
+  --series-2: oklch(0.68 0.115 200);
+
+  /* Code: logs, compose.yaml */
+  --code: oklch(0.985 0.002 270);
+  --code-key: oklch(0.45 0.18 274);
+  --code-string: oklch(0.46 0.11 160);
+  --code-number: oklch(0.5 0.12 60);
+
+  --shadow-color: 270 20% 20%;
 }
 
 .dark {
-  --background: oklch(0.155 0.012 275);
-  --foreground: oklch(0.96 0.005 275);
-  --card: oklch(0.195 0.014 275);
-  --card-foreground: oklch(0.96 0.005 275);
-  --muted: oklch(0.24 0.014 275);
-  --muted-foreground: oklch(0.68 0.02 275);
-  --border: oklch(0.28 0.016 275);
-  --input: oklch(0.3 0.016 275);
-  --primary: oklch(0.64 0.19 274);
-  --primary-foreground: oklch(0.99 0 0);
-  --accent: oklch(0.28 0.05 274);
+  --background: oklch(0.165 0.008 275);
+  --foreground: oklch(0.955 0.004 275);
+  --card: oklch(0.2 0.009 275);
+  --popover: oklch(0.225 0.01 275);
+  --muted: oklch(0.255 0.011 275);
+  --muted-foreground: oklch(0.71 0.013 275);
+  --border: oklch(0.285 0.012 275);
+  --input: oklch(0.36 0.014 275);
+
+  --primary: oklch(0.56 0.2 274);
+  --link: oklch(0.75 0.125 274);
+  --accent: oklch(0.29 0.055 274);
   --accent-foreground: oklch(0.88 0.06 274);
-  --destructive: oklch(0.65 0.2 25);
-  --success: oklch(0.72 0.17 152);
-  --warning: oklch(0.8 0.15 75);
-  --ring: oklch(0.64 0.19 274);
-  --series-1: #3987e5;
-  --series-2: #d95926;
+  --ring: oklch(0.68 0.16 274);
+
+  --success: oklch(0.72 0.16 152);
+  --success-text: oklch(0.79 0.14 152);
+  --success-soft: oklch(0.28 0.04 152);
+  --warning: oklch(0.8 0.14 78);
+  --warning-text: oklch(0.83 0.13 80);
+  --warning-soft: oklch(0.3 0.04 75);
+  --destructive: oklch(0.55 0.2 27);
+  --destructive-text: oklch(0.75 0.145 22);
+  --destructive-soft: oklch(0.29 0.06 22);
+
+  --series-1: oklch(0.68 0.16 274);
+  --series-2: oklch(0.8 0.1 195);
+
+  --code: oklch(0.18 0.008 275);
+  --code-key: oklch(0.79 0.1 274);
+  --code-string: oklch(0.82 0.1 160);
+  --code-number: oklch(0.82 0.1 70);
+
+  --shadow-color: 0 0% 0%;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-link: var(--link);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-success: var(--success);
-  --color-warning: var(--warning);
   --color-ring: var(--ring);
+  --color-success: var(--success);
+  --color-success-text: var(--success-text);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-text: var(--warning-text);
+  --color-warning-soft: var(--warning-soft);
+  --color-destructive: var(--destructive);
+  --color-destructive-text: var(--destructive-text);
+  --color-destructive-soft: var(--destructive-soft);
   --color-series-1: var(--series-1);
   --color-series-2: var(--series-2);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --color-code: var(--code);
+  --color-code-key: var(--code-key);
+  --color-code-string: var(--code-string);
+  --color-code-number: var(--code-number);
+
+  /* Radii: 6 inside a control, 8 a control, 10 a menu or a row, 12 a card or a dialog */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+
+  /* Two elevations: what floats over the page, and dialogs */
+  --shadow-pop: 0 0 0 1px hsl(var(--shadow-color) / 0.03), 0 8px 24px -6px hsl(var(--shadow-color) / 0.18), 0 2px 6px -2px hsl(var(--shadow-color) / 0.1);
+  --shadow-dialog: 0 24px 64px -16px hsl(var(--shadow-color) / 0.4);
+
   --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  --animate-pop: pop 120ms cubic-bezier(0.2, 0, 0, 1);
+  --animate-dialog: dialog 160ms cubic-bezier(0.2, 0, 0, 1);
+  --animate-fade: fade 160ms linear;
+
+  @keyframes pop {
+    from { opacity: 0; transform: scale(0.98) translateY(-2px); }
+  }
+  @keyframes dialog {
+    from { opacity: 0; transform: translateY(8px); }
+  }
+  @keyframes fade {
+    from { opacity: 0; }
+  }
+}
+
+/* A finger needs 40 px where the drawing is smaller: an unseen area around it takes the touch */
+@utility hit {
+  position: relative;
+  @media (pointer: coarse) {
+    &::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(100%, 40px);
+      height: max(100%, 40px);
+      transform: translate(-50%, -50%);
+    }
+  }
 }
 
 @layer base {
   * { @apply border-border; }
-  html { color-scheme: light; }
+  html { color-scheme: light; scrollbar-gutter: stable; }
+  html:has([data-full]) { scrollbar-gutter: auto; }
   html.dark { color-scheme: dark; }
-  body { @apply bg-background text-foreground antialiased; font-feature-settings: "cv11", "ss01"; }
+  body { @apply bg-background text-sm text-foreground antialiased; font-feature-settings: "cv11", "ss01"; }
+  button, [role="button"], label:has(input[type="checkbox"], input[type="radio"]) { cursor: pointer; }
+  :disabled { cursor: default; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-ring; }
+  /* The gutter is always there: the scroll lock of a dialog has nothing to make up for */
+  html body[data-scroll-locked] { margin-right: 0 !important; }
+  /* … but the veil stops before it: it takes the same tone */
+  html:has([data-veil]) { background: color-mix(in srgb, var(--background) 50%, black); }
+  ::selection { background: color-mix(in oklch, var(--primary) 25%, transparent); }
 }
 
-.bg-grid {
-  background-image:
-    radial-gradient(60rem 30rem at 50% -10%, color-mix(in oklch, var(--primary) 22%, transparent), transparent 70%),
-    linear-gradient(to right, color-mix(in oklch, var(--border) 45%, transparent) 1px, transparent 1px),
-    linear-gradient(to bottom, color-mix(in oklch, var(--border) 45%, transparent) 1px, transparent 1px);
-  background-size: 100% 100%, 48px 48px, 48px 48px;
-  mask-image: linear-gradient(to bottom, black 0%, transparent 85%);
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+  /* The one animation that carries the information that something is running */
+  .animate-spin { animation-duration: 1.5s !important; }
 }

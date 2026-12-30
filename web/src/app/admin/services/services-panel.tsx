@@ -1,14 +1,20 @@
 import { useMemo, useState } from "react";
-import { ExternalLink, Globe, KeyRound, Loader2, Lock, LockOpen, Search, ShieldCheck, Unlock, X } from "lucide-react";
+import { ExternalLink, Globe, KeyRound, LayoutGrid, Lock, LockOpen, ShieldCheck } from "lucide-react";
 import { discordLockAction, grantAction, revokeAction } from "../actions";
+import { ask } from "@/components/ask";
+import { PageHeader } from "@/components/page-header";
+import { StatusDot } from "@/components/status-dot";
 import { useAction } from "@/components/use-action";
-import { Avatar } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
+import { UserPicker } from "@/components/user-picker";
+import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { StatusDot } from "@/components/status-dot";
-import { UserPicker } from "@/components/user-picker";
+import { PersonChip } from "@/components/ui/chip";
+import { Dialog } from "@/components/ui/dialog";
+import { Field, Input, SearchInput, Switch } from "@/components/ui/input";
+import { EmptyState } from "@/components/ui/states";
+import { Segmented } from "@/components/ui/tabs";
+import { Tooltip } from "@/components/ui/tooltip";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { AppMode } from "./app-mode";
@@ -28,11 +34,11 @@ export type ServiceView = {
   apps: { slug: string; name: string; kind: "oidc" | "forward" | "other"; url: string; members: Member[]; mode: "private" | "closed"; closedMessage: string | null }[];
 };
 
-const STATE: Record<RouterState, { variant: "admin" | "default" | "outline" | "warning" | "success"; icon: React.ComponentType<{ className?: string }> }> = {
-  discord: { variant: "admin", icon: Lock },
-  oidc: { variant: "success", icon: ShieldCheck },
+const STATE: Record<RouterState, { variant: BadgeVariant; icon: React.ComponentType }> = {
+  discord: { variant: "accent", icon: Lock },
+  oidc: { variant: "accent", icon: ShieldCheck },
   exception: { variant: "outline", icon: LockOpen },
-  basic: { variant: "warning", icon: KeyRound },
+  basic: { variant: "outline", icon: KeyRound },
   public: { variant: "outline", icon: Globe },
 };
 
@@ -40,218 +46,154 @@ const STATE: Record<RouterState, { variant: "admin" | "default" | "outline" | "w
 const isProtected = (s: ServiceView) =>
   s.stack ? s.routers.some((r) => r.state === "discord" || r.state === "oidc") : s.apps.some((a) => a.kind !== "other");
 
-const FILTERS = ["all", "discord", "public"] as const;
+type Filter = "all" | "discord" | "public";
 
 export function ServicesPanel({ services, adminCount }: { services: ServiceView[]; adminCount: number }) {
-  const t = useT();
+  const t = useT().services;
   const [q, setQ] = useState("");
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
-  const protectedCount = services.filter(isProtected).length;
+  const [filter, setFilter] = useState<Filter>("all");
+  const count = { all: services.length, discord: services.filter(isProtected).length, public: services.filter((s) => !isProtected(s)).length };
   const shown = useMemo(() => {
-    const s = q.toLowerCase();
+    const s = q.trim().toLowerCase();
     return services.filter((svc) => {
       if (s && ![svc.name, ...svc.routers.flatMap((r) => r.hosts), ...svc.apps.map((a) => a.name)].some((x) => x.toLowerCase().includes(s))) return false;
-      const discord = isProtected(svc);
-      if (filter === "discord") return discord;
-      if (filter === "public") return !discord;
-      return true;
+      return filter === "all" || isProtected(svc) === (filter === "discord");
     });
   }, [services, q, filter]);
 
   return (
     <>
-      <div className="mb-5 grid grid-cols-3 gap-2 sm:gap-3">
-        <Stat label={t.services.services} value={services.length} />
-        <Stat label={t.services.protected} value={protectedCount} accent />
-        <Stat label={t.services.admins} value={adminCount} />
-      </div>
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <div className="flex rounded-lg border bg-card p-0.5">
-          {FILTERS.map((f) => (
-            <button key={f} type="button" onClick={() => setFilter(f)}
-              className={cn("cursor-pointer rounded-md px-3 py-1 text-sm transition", filter === f ? "bg-muted font-medium" : "text-muted-foreground hover:text-foreground")}>
-              {t.services.filters[f]}
-            </button>
-          ))}
-        </div>
-        <div className="relative ml-auto w-full sm:w-64">
-          <Search className="pointer-events-none absolute top-2.5 left-2.5 size-4 text-muted-foreground" />
-          <Input placeholder={t.services.search} value={q} onChange={(e) => setQ(e.target.value)} className="pl-8" />
-        </div>
-      </div>
-      <div className="grid gap-4">
-        {shown.map((s) => <ServiceCard key={s.name} service={s} />)}
-      </div>
+      <PageHeader title={t.services} description={t.description(adminCount)} />
+      {services.length === 0 ? (
+        <Card><EmptyState icon={LayoutGrid} title={t.empty} hint={t.emptyHint} /></Card>
+      ) : (
+        <>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <Segmented label={t.filter} value={filter} onChange={setFilter} className="max-sm:w-full"
+              items={(["all", "discord", "public"] as const).map((f) => ({ value: f, label: t.filters[f], count: count[f] }))} />
+            <SearchInput value={q} onChange={setQ} placeholder={t.search} className="w-full sm:w-64" />
+          </div>
+          <div className="grid gap-3 sm:gap-4">
+            {shown.map((s) => <ServiceCard key={s.name} service={s} />)}
+            {shown.length === 0 && <Card><EmptyState title={t.noMatch} /></Card>}
+          </div>
+        </>
+      )}
     </>
   );
 }
 
-function Stat({ label, value, accent }: { label: string; value: number; accent?: boolean }) {
-  return (
-    <Card className={cn("min-w-0 p-3 sm:p-4", accent && "border-primary/40 bg-primary/5")}>
-      <div className="text-xl font-semibold tabular-nums sm:text-2xl">{value}</div>
-      <div className="text-xs leading-snug text-muted-foreground">{label}</div>
-    </Card>
-  );
-}
-
 function ServiceCard({ service: s }: { service: ServiceView }) {
-  const t = useT();
+  const t = useT().services;
+  // An empty second column says nothing: the addresses take the whole width
+  const access = s.apps.length > 0 || s.routers.some((r) => r.toggleable);
   return (
-    <Card className="overflow-hidden">
-      <div className="flex flex-wrap items-center gap-3 border-b bg-muted/30 px-4 py-3">
-        {s.stack && <StatusDot up={s.up} pending={s.containers === 0} />}
-        <h3 className="font-semibold">{s.name}</h3>
-        {s.locked && <Badge variant="outline"><Lock className="size-3" /> {t.services.critical}</Badge>}
-        {s.ports.map((p) => <Badge key={p} variant="outline" className="font-mono">{p}</Badge>)}
-        {s.note && <p className="w-full text-xs text-muted-foreground sm:order-last">{s.note}</p>}
+    <Card>
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 border-b px-4 py-3 sm:px-5">
+        {s.stack && <Tooltip text={s.containers === 0 ? t.noContainers : s.up ? t.up : t.down}><span className="grid size-4 place-items-center"><StatusDot up={s.up} pending={s.containers === 0} /></span></Tooltip>}
+        <h2 className="min-w-0 truncate font-semibold">{s.name}</h2>
+        {s.locked && <Badge variant="outline" title={t.criticalHint}><Lock /> {t.critical}</Badge>}
+        {s.ports.map((p) => <Badge key={p} variant="outline">{t.port(p)}</Badge>)}
+        {s.note && <p className="w-full text-muted-foreground">{s.note}</p>}
       </div>
-      <div className={cn("grid [&>*]:min-w-0", s.stack && "lg:grid-cols-2 lg:divide-x")}>
+      <div className={cn("grid", s.stack && access && "lg:grid-cols-2 lg:divide-x")}>
         {s.stack && (
-          <div className="divide-y">
-            {s.routers.length === 0 && <p className="p-4 text-sm text-muted-foreground">{t.services.noHttp}</p>}
+          <div className="min-w-0 divide-y">
+            {s.routers.length === 0 && <p className="px-4 py-3.5 text-muted-foreground sm:px-5">{t.noHttp}</p>}
             {s.routers.map((r) => <RouterRow key={r.name} stack={s.name} router={r} />)}
           </div>
         )}
-        <div className={cn("p-4", s.stack && "border-t lg:border-t-0")}>
-          <AccessBlock service={s} />
-        </div>
+        {access && (
+          <div className={cn("min-w-0 divide-y", s.stack && "max-lg:border-t")}>
+            {s.apps.map((a) => <AppAccess key={a.slug} app={a} />)}
+            {s.apps.length === 0 && <p className="px-4 py-3.5 text-muted-foreground sm:px-5">{t.access.noApp}</p>}
+          </div>
+        )}
       </div>
     </Card>
   );
 }
 
 function RouterRow({ stack, router: r }: { stack: string; router: ServiceView["routers"][number] }) {
-  const t = useT();
-  const l = t.services.lock;
+  const t = useT().services;
+  const l = t.lock;
   const { pending, run } = useAction();
   const [opening, setOpening] = useState(false);
   const [paths, setPaths] = useState("");
   const meta = STATE[r.state];
   const on = r.state === "discord";
+  const target = `${r.hosts.join(", ")}${r.paths.join(" ")}`;
   return (
-    <div className="p-4">
-      <div className="flex items-center gap-3">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-2 font-mono text-sm">
-            {r.hosts.map((h) => (
-              <a key={h} href={`https://${h}${r.paths[0] ?? ""}`} target="_blank" rel="noreferrer" className="hover:underline">{h}</a>
-            ))}
-            {r.paths.length > 0 && <span className="text-muted-foreground">{r.paths.join(" ")}</span>}
-          </div>
-          <div className="mt-1 flex items-center gap-2">
-            <Badge variant={meta.variant}><meta.icon className="size-3" /> {t.services.states[r.state]}</Badge>
-            <span className="font-mono text-[11px] text-muted-foreground">{r.name}</span>
-          </div>
+    <div className="flex min-h-12 items-start gap-3 px-4 py-3.5 sm:px-5">
+      <div className="min-w-0 flex-1" title={r.name}>
+        <div className="flex flex-wrap items-center gap-x-2 break-all">
+          {r.hosts.map((h) => <a key={h} href={`https://${h}${r.paths[0] ?? ""}`} target="_blank" rel="noreferrer" className="hit underline-offset-3 hover:underline">{h}</a>)}
+          {r.paths.length > 0 && <span className="text-muted-foreground">{r.paths.join(" ")}</span>}
         </div>
-        {pending ? (
-          <Loader2 className="size-5 animate-spin text-muted-foreground" />
-        ) : r.toggleable ? (
+      </div>
+      <Badge variant={meta.variant}><meta.icon /> {t.states[r.state]}</Badge>
+      {r.toggleable && (
+        <span className="flex h-5 items-center">
           <Switch
-            checked={on}
-            label={on ? l.remove : l.enable}
-            onChange={() => {
-              if (on) {
-                if (confirm(l.confirmRemove(`${r.hosts.join(", ")}${r.paths.join(" ")}`)))
-                  run(() => discordLockAction(stack, r.name, false));
-              } else setOpening((v) => !v);
+            checked={on} label={l.label(target)} disabled={pending}
+            onChange={async () => {
+              if (!on) return setOpening(true);
+              if (await ask.confirm({ title: l.removeTitle(target), text: l.removeText, action: l.remove, danger: true })) run(() => discordLockAction(stack, r.name, false));
             }}
           />
-        ) : null}
-      </div>
-      {opening && !on && (
+        </span>
+      )}
+      <Dialog
+        open={opening} onClose={() => setOpening(false)} title={l.title(target)} description={l.hint}
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setOpening(false)}>{l.cancel}</Button>
+            <Button form={`lock-${r.name}`} loading={pending}>{l.submit}</Button>
+          </>
+        }
+      >
         <form
-          className="mt-3 grid gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3"
+          id={`lock-${r.name}`}
           onSubmit={(e) => {
             e.preventDefault();
-            const list = paths.split(/[\s,]+/).filter(Boolean);
-            run(() => discordLockAction(stack, r.name, true, list), (res) => res.ok && setOpening(false));
+            run(() => discordLockAction(stack, r.name, true, paths.split(/[\s,]+/).filter(Boolean)), (res) => res.ok && setOpening(false));
           }}
         >
-          <p className="flex items-center gap-2 text-sm font-medium"><Lock className="size-4 text-primary" /> {l.title}</p>
-          <p className="text-xs text-muted-foreground">{l.hint}</p>
-          <Input value={paths} onChange={(e) => setPaths(e.target.value)} placeholder={l.paths} className="font-mono text-xs" />
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" size="sm" onClick={() => setOpening(false)}>{l.cancel}</Button>
-            <Button size="sm"><Lock /> {l.submit}</Button>
-          </div>
+          <Field label={l.paths} optional hint={l.pathsHint}>
+            {(id, help) => <Input id={id} aria-describedby={help} value={paths} onChange={(e) => setPaths(e.target.value)} placeholder="/api/webhook, /health" />}
+          </Field>
         </form>
-      )}
+      </Dialog>
     </div>
   );
 }
 
-function Switch({ checked, onChange, label }: { checked: boolean; onChange: () => void; label: string }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      title={label}
-      onClick={onChange}
-      className={cn(
-        "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors",
-        checked ? "border-primary bg-primary" : "bg-muted",
-      )}
-    >
-      <span className={cn("grid size-5 place-items-center rounded-full bg-white shadow transition-transform", checked ? "translate-x-5" : "translate-x-0.5")}>
-        {checked ? <Lock className="size-3 text-primary" /> : <Unlock className="size-3 text-muted-foreground" />}
-      </span>
-    </button>
-  );
-}
-
-function AccessBlock({ service }: { service: ServiceView }) {
-  const t = useT();
-  const apps = service.apps;
-  if (apps.length === 0)
-    return (
-      <p className="text-sm text-muted-foreground">
-        {service.locked || service.routers.length === 0
-          ? t.services.access.unmanaged
-          : t.services.access.noApp}
-      </p>
-    );
-  return (
-    <div className="grid gap-4">
-      {apps.map((a) => <AppAccess key={a.slug} app={a} />)}
-      <p className="text-xs text-muted-foreground">{t.services.access.adminsAll}</p>
-    </div>
-  );
-}
+const KIND = { oidc: "OIDC", forward: "forward-auth", other: null } as const;
 
 function AppAccess({ app }: { app: ServiceView["apps"][number] }) {
-  const t = useT();
-  const a = t.services.access;
+  const a = useT().services.access;
   const { pending, run } = useAction();
   return (
-    <div>
-      <div className="mb-2 flex items-center gap-2 text-sm">
-        <span className="font-medium">{app.name}</span>
-        <Badge variant="outline">{app.kind === "oidc" ? "OIDC" : app.kind === "forward" ? "forward-auth" : "app"}</Badge>
-        <a href={app.url} target="_blank" rel="noreferrer" className="text-muted-foreground hover:text-foreground"><ExternalLink className="size-3.5" /></a>
-        {pending && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
-      </div>
-      <AppMode app={app} />
+    <div className="grid gap-3 px-4 py-3.5 sm:px-5">
+      <AppMode app={app}>
+        <a href={app.url} target="_blank" rel="noreferrer" className="group hit flex min-w-0 items-center gap-1.5 font-medium">
+          <span className="truncate underline-offset-3 group-hover:underline">{app.name}</span>
+          <ExternalLink className="size-3.5 shrink-0 text-muted-foreground" />
+        </a>
+        {KIND[app.kind] && <Badge variant="outline">{KIND[app.kind]}</Badge>}
+      </AppMode>
       <div className="flex flex-wrap items-center gap-1.5">
         {app.members.map((m) => (
-          <span key={m.discordId} className="flex items-center gap-1.5 rounded-full border bg-background/50 py-0.5 pr-1 pl-0.5 text-xs" title={m.discordId}>
-            <Avatar src={m.avatar} name={m.name} className="size-5" />
-            {m.name}
-            <button
-              type="button" disabled={pending} aria-label={a.remove(m.name)}
-              className="cursor-pointer rounded-full p-0.5 text-muted-foreground hover:text-destructive"
-              onClick={() => confirm(a.confirmRevoke(app.name, m.name)) && run(() => revokeAction(m.discordId, app.slug))}
-            >
-              <X className="size-3" />
-            </button>
-          </span>
+          <PersonChip
+            key={m.discordId} name={m.name} avatar={m.avatar} id={m.discordId} disabled={pending} removeLabel={a.remove(m.name)}
+            onRemove={async () => {
+              if (await ask.confirm({ title: a.revokeTitle(m.name, app.name), action: a.revoke, danger: true })) run(() => revokeAction(m.discordId, app.slug));
+            }}
+          />
         ))}
-        {app.members.length === 0 && <span className="text-xs text-muted-foreground">{a.adminsOnly}</span>}
+        {app.members.length === 0 && <span className="mr-1 text-muted-foreground">{a.adminsOnly}</span>}
         <UserPicker
-          className="w-44"
-          exclude={app.members.map((m) => m.discordId)}
+          disabled={pending} exclude={app.members.map((m) => m.discordId)}
           onPick={(discordId) => {
             const fd = new FormData();
             fd.set("discordId", discordId);

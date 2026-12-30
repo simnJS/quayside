@@ -1,93 +1,144 @@
-import { Link } from "@/lib/nav";
-import { FolderUp, LayoutGrid, LogOut, Mail, Shield } from "lucide-react";
-import type { User } from "@/lib/types";
-import { canUseCdn, isAdmin } from "@/lib/types";
-import { Avatar } from "./ui/avatar";
-import { Button, buttonVariants } from "./ui/button";
-import { ThemeToggle } from "./theme-toggle";
-import { LangPicker } from "./lang-picker";
-import { useT } from "@/lib/i18n";
+import { useRef } from "react";
+import { FolderUp, Globe, KeyRound, LayoutGrid, LogOut, Mail, Settings2, SunMoon, IdCard } from "lucide-react";
+import { useTheme } from "next-themes";
+import { toast } from "sonner";
+import { Link, usePathname } from "@/lib/nav";
+import { revalidatePage } from "@/lib/api";
+import { LANGS, setLang, useI18n, useT, type Lang } from "@/lib/i18n";
 import { hasModule, site } from "@/lib/site";
+import { canUseCdn, isAdmin, isLocalId, type User } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { Avatar } from "./ui/avatar";
+import { Menu, MenuChoice, MenuContent, MenuItem, MenuSeparator, MenuTrigger, SubMenu } from "./ui/menu";
 
-const CHIP = "flex items-center gap-2 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/60 sm:border sm:bg-card sm:py-1 sm:pr-1 sm:pl-3";
-
-function Me({ user }: { user: User }) {
-  return (
-    <>
-      <span className="hidden text-sm font-medium sm:inline">{user.name}</span>
-      <Avatar src={user.avatar} name={user.name} className="size-7" />
-    </>
-  );
+/** Sections this account can open; one that is off or not allowed is absent */
+function useSections(user: User) {
+  const t = useT().header;
+  const path = usePathname();
+  return [
+    { href: "/", label: t.services, icon: LayoutGrid, on: path === "/", show: true },
+    { href: "/mail", label: t.mail, icon: Mail, on: path.startsWith("/mail"), show: !!user.webmail },
+    { href: "/files", label: t.files, icon: FolderUp, on: path.startsWith("/files"), show: hasModule("cdn") && canUseCdn(user) },
+    { href: "/admin/services", label: t.admin, icon: Settings2, on: path.startsWith("/admin"), show: isAdmin(user) },
+  ].filter((s) => s.show);
 }
 
 export function Header({ user, wide }: { user: User; wide?: boolean }) {
-  const t = useT();
+  const t = useT().header;
+  const sections = useSections(user);
   return (
-    <header className="sticky top-0 z-30 border-b bg-background/70 backdrop-blur-xl">
-      <div className={cn("mx-auto flex h-14 items-center gap-2 px-4 sm:gap-3", wide ? "max-w-[1800px]" : "max-w-6xl")}>
-        <Link href="/" className="flex shrink-0 items-center gap-2 font-semibold tracking-tight">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/icon.svg" alt="" className="size-7" />
-          <span>{site.name}</span>
-          {site.baseDomain && <span className="hidden text-muted-foreground sm:inline">· {site.baseDomain}</span>}
+    <header className="sticky top-0 z-30 border-b bg-background">
+      <div className={cn("mx-auto flex h-14 items-center gap-6 px-4 sm:px-6", wide ? "max-w-[1800px]" : "max-w-7xl")}>
+        <Link href="/" className="hit flex min-w-0 items-center gap-2.5 rounded-sm font-semibold tracking-tight">
+          <img src="/icon.svg" alt="" className="size-7 shrink-0" />
+          <span className="truncate">{site.name}</span>
         </Link>
-        <nav className="flex items-center gap-0.5 sm:ml-4 sm:gap-1">
-          <Link href="/" aria-label={t.header.services} title={t.header.services} className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "px-2 sm:px-3")}>
-            <LayoutGrid className="sm:hidden" /> <span className="hidden sm:inline">{t.header.services}</span>
-          </Link>
-          {user.webmail && (
-            <Link href="/mail" aria-label={t.header.mail} title={t.header.mail} className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "px-2 sm:px-3")}>
-              <Mail /> <span className="hidden sm:inline">{t.header.mail}</span>
-            </Link>
-          )}
-          {hasModule("cdn") && canUseCdn(user) && (
-            <Link href="/files" aria-label={t.header.files} title={t.header.files} className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "px-2 sm:px-3")}>
-              <FolderUp /> <span className="hidden sm:inline">{t.header.files}</span>
-            </Link>
-          )}
-          {isAdmin(user) && (
-            <Link href="/admin/services" aria-label={t.header.admin} title={t.header.admin} className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "px-2 sm:px-3")}>
-              <Shield /> <span className="hidden sm:inline">{t.header.admin}</span>
-            </Link>
-          )}
-        </nav>
-        <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
-          <LangPicker />
-          <ThemeToggle />
-          {site.accountUrl ? (
-            <a href={site.accountUrl} title={t.header.account} aria-label={t.header.account} className={cn(CHIP, "transition hover:border-primary/50 hover:bg-muted")}>
-              <Me user={user} />
-            </a>
-          ) : (
-            <div className={CHIP}><Me user={user} /></div>
-          )}
-          <form action="/api/auth/logout" method="post">
-            <Button variant="ghost" size="icon" aria-label={t.header.logout} title={t.header.logout}>
-              <LogOut />
-            </Button>
-          </form>
-        </div>
+        {sections.length > 1 && (
+          <nav aria-label={t.sections} className="hidden h-full items-center gap-1 sm:flex">
+            {sections.map(({ href, label, on }) => (
+              <Link
+                key={href} href={href} aria-current={on ? "page" : undefined}
+                className={cn(
+                  "inline-flex h-8 items-center rounded-md px-3 text-sm transition-colors pointer-coarse:h-10",
+                  on ? "bg-muted font-medium" : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {label}
+              </Link>
+            ))}
+          </nav>
+        )}
+        <div className="ml-auto"><AccountMenu user={user} /></div>
       </div>
     </header>
   );
 }
 
-/** `full` : application plein écran sous l'en-tête (webmail), sans marges ni défilement de page */
+function AccountMenu({ user }: { user: User }) {
+  const { lang, m } = useI18n();
+  const t = m.header;
+  const { theme = "system", setTheme } = useTheme();
+  const logout = useRef<HTMLFormElement>(null);
+  const local = isLocalId(user.discordId);
+  const handle = local ? user.username : user.discordUsername;
+  const themes = [{ value: "system", label: t.themes.system }, { value: "light", label: t.themes.light }, { value: "dark", label: t.themes.dark }];
+  return (
+    <>
+      <Menu modal={false}>
+        <MenuTrigger
+          aria-label={t.menu(user.name)}
+          className="flex h-10 items-center gap-2 rounded-md pr-1 pl-1 transition-colors hover:bg-muted data-[state=open]:bg-muted sm:pl-3"
+        >
+          <span className="hidden max-w-48 truncate text-sm sm:inline">{user.name}</span>
+          <Avatar src={user.avatar} name={user.name} id={user.discordId} />
+        </MenuTrigger>
+        <MenuContent className="w-64">
+          <div className="px-2 py-2">
+            <div className="truncate font-medium">{user.name}</div>
+            <div className="truncate text-xs text-muted-foreground">{[handle && `@${handle}`, user.mailbox].filter(Boolean).join(" · ")}</div>
+          </div>
+          <MenuSeparator />
+          {site.accountUrl && <MenuItem asChild><a href={site.accountUrl}><KeyRound /> {t.account}</a></MenuItem>}
+          {!local && (
+            <MenuItem icon={IdCard} onSelect={() => void navigator.clipboard.writeText(user.discordId).then(() => toast.success(m.common.copied))}>
+              {t.copyId}
+            </MenuItem>
+          )}
+          <SubMenu icon={SunMoon} label={t.theme} value={themes.find((x) => x.value === theme)?.label}>
+            <MenuChoice value={theme} onChange={setTheme} options={themes} />
+          </SubMenu>
+          <SubMenu icon={Globe} label={t.language} value={LANGS[lang]}>
+            <MenuChoice
+              value={lang} options={(Object.keys(LANGS) as Lang[]).map((l) => ({ value: l, label: LANGS[l], lang: l }))}
+              onChange={async (l) => {
+                await setLang(l);
+                // Texts written by the server too
+                await revalidatePage();
+              }}
+            />
+          </SubMenu>
+          <MenuSeparator />
+          <MenuItem icon={LogOut} onSelect={() => logout.current?.requestSubmit()}>{t.logout}</MenuItem>
+        </MenuContent>
+      </Menu>
+      <form ref={logout} action="/api/auth/logout" method="post" hidden />
+    </>
+  );
+}
+
+/** Sections at the bottom of a phone, under the thumb and with their names */
+function BottomBar({ user, className }: { user: User; className?: string }) {
+  const t = useT().header;
+  const sections = useSections(user);
+  if (sections.length < 2) return null;
+  return (
+    <nav aria-label={t.sections} className={cn("grid shrink-0 auto-cols-fr grid-flow-col border-t bg-background pb-[env(safe-area-inset-bottom)] sm:hidden", className)}>
+      {sections.map(({ href, label, icon: Icon, on }) => (
+        <Link key={href} href={href} aria-current={on ? "page" : undefined}
+          className={cn("grid h-14 content-center justify-items-center gap-1 text-xs outline-offset-[-2px]", on ? "font-medium text-link" : "text-muted-foreground")}>
+          <Icon className="size-5" /> {label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+/** `full`: full-height application under the header (webmail), without margins nor page scroll */
 export function Shell({ user, children, full }: { user: User; children: React.ReactNode; full?: boolean }) {
   if (full) {
     return (
-      <div className="flex h-dvh flex-col overflow-hidden">
+      <div data-full="" className="flex h-dvh flex-col overflow-hidden">
         <Header user={user} wide />
         <div className="min-h-0 flex-1">{children}</div>
+        <BottomBar user={user} />
       </div>
     );
   }
   return (
-    <div className="relative min-h-dvh">
-      <div className="bg-grid pointer-events-none absolute inset-x-0 top-0 -z-10 h-[480px]" />
+    <div className="min-h-dvh">
       <Header user={user} />
-      <main className="mx-auto max-w-6xl px-4 py-8">{children}</main>
+      <main className="mx-auto max-w-7xl px-4 pt-6 pb-28 sm:px-6 sm:pt-8 sm:pb-16">{children}</main>
+      <BottomBar user={user} className="fixed inset-x-0 bottom-0 z-30" />
     </div>
   );
 }

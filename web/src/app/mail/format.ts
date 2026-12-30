@@ -52,19 +52,6 @@ export function addressList(list: Address[] | null | undefined) {
   return (list ?? []).map(formatAddress).join(", ");
 }
 
-/** Couleur stable par adresse (avatar à initiales, aucune requête externe) */
-export function hue(email: string) {
-  let h = 0;
-  for (const c of email.toLowerCase()) h = (h * 31 + c.charCodeAt(0)) % 360;
-  return h;
-}
-
-export function initials(a: Address | undefined | null) {
-  const name = displayName(a);
-  const parts = name.split(/[\s._-]+/).filter(Boolean);
-  return ((parts[0]?.[0] ?? "?") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
-}
-
 /** Adresse simple « Nom <a@b> » ou « a@b » → Address ; null si invalide */
 export function parseAddress(raw: string): Address | null {
   const s = raw.trim().replace(/[,;]+$/, "");

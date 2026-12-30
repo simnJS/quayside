@@ -1,13 +1,13 @@
 export default {
   title: "Administration",
-  subtitle: "Toutes les permissions se donnent par compte.",
+  groups: { access: "Accès", server: "Serveur" },
   tabs: {
     services: "Services",
     users: "Utilisateurs",
     mail: "Mail",
     lists: "Listes d'IDs",
+    events: "Connexions",
     stacks: "Stacks",
     monitoring: "Monitoring",
-    events: "Connexions",
   },
 };

@@ -7,17 +7,7 @@ import { RootLayout } from "@/app/layout";
 import { NotFound, RootError } from "@/app/not-found";
 import LoginPage from "@/app/login/page";
 import Home from "@/app/page";
-import FilesPage from "@/app/files/page";
 import { AdminError, AdminLayout } from "@/app/admin/layout";
-import ServicesPage from "@/app/admin/services/page";
-import UsersPage from "@/app/admin/users/page";
-import MailPage from "@/app/admin/mail/page";
-import ListsPage from "@/app/admin/lists/page";
-import StacksPage from "@/app/admin/stacks/page";
-import NewStackPage from "@/app/admin/stacks/new/page";
-import StackPage from "@/app/admin/stacks/[name]/page";
-import MonitoringPage from "@/app/admin/monitoring/page";
-import EventsPage from "@/app/admin/events/page";
 
 /** Erreur d'une page admin : 404 relancée vers la racine (pleine page, comme Next), sinon message dans le layout */
 function AdminBoundary() {
@@ -26,22 +16,25 @@ function AdminBoundary() {
   return <AdminError />;
 }
 
-const page = (path: string, Component: React.ComponentType) => ({ path, loader: pageLoader, Component });
+type Module = { default: React.ComponentType };
+
+/** Page whose code is fetched the first time it is opened, together with its data: nobody pays for what they do not use */
+const page = (path: string, load: () => Promise<Module>) => ({
+  path, loader: pageLoader, lazy: async () => ({ Component: (await load()).default }),
+});
 
 const router = createBrowserRouter([
   {
     Component: RootLayout,
     ErrorBoundary: RootError,
+    HydrateFallback: () => null,
     children: [
       { path: "/login", Component: LoginPage, handle: { title: "login" } },
-      page("/", Home),
-      page("/files", FilesPage),
+      { path: "/", loader: pageLoader, Component: Home },
+      page("/files", () => import("@/app/files/page")),
       {
-        // Webmail : chargé à la demande (le reste du hub ne paie pas son poids) ; la navigation interne (?t=…)
-        // ne recharge pas les données de la page
-        path: "/mail",
-        loader: pageLoader,
-        lazy: async () => ({ Component: (await import("@/app/mail/page")).default }),
+        // Webmail : la navigation interne (?t=…) ne recharge pas les données de la page
+        ...page("/mail", () => import("@/app/mail/page")),
         shouldRevalidate: ({ currentUrl, nextUrl }: { currentUrl: URL; nextUrl: URL }) => currentUrl.pathname !== nextUrl.pathname,
       },
       {
@@ -50,15 +43,15 @@ const router = createBrowserRouter([
         children: [
           { index: true, loader: () => redirect("/admin/services") },
           ...[
-            page("services", ServicesPage),
-            page("users", UsersPage),
-            page("mail", MailPage),
-            page("lists", ListsPage),
-            page("stacks", StacksPage),
-            page("stacks/new", NewStackPage),
-            page("stacks/:name", StackPage),
-            page("monitoring", MonitoringPage),
-            page("events", EventsPage),
+            page("services", () => import("@/app/admin/services/page")),
+            page("users", () => import("@/app/admin/users/page")),
+            page("mail", () => import("@/app/admin/mail/page")),
+            page("lists", () => import("@/app/admin/lists/page")),
+            page("stacks", () => import("@/app/admin/stacks/page")),
+            page("stacks/new", () => import("@/app/admin/stacks/new/page")),
+            page("stacks/:name", () => import("@/app/admin/stacks/[name]/page")),
+            page("monitoring", () => import("@/app/admin/monitoring/page")),
+            page("events", () => import("@/app/admin/events/page")),
           ].map((r) => ({ ...r, ErrorBoundary: AdminBoundary })),
         ],
       },
@@ -68,6 +61,15 @@ const router = createBrowserRouter([
 ]);
 
 onRevalidate(() => router.revalidate());
+
+// The hub was updated since this tab was opened: the code of the page asked for has another name now. Reloading gets it;
+// once at most every 10 s, in case it is really missing.
+window.addEventListener("vite:preloadError", () => {
+  const last = Number(sessionStorage.getItem("reloaded") ?? 0);
+  if (Date.now() - last < 10_000) return;
+  sessionStorage.setItem("reloaded", String(Date.now()));
+  location.reload();
+});
 
 // Le dictionnaire se charge pendant que le routeur charge les données de la page
 initI18n().then(() =>

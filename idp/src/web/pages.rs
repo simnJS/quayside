@@ -98,12 +98,14 @@ impl Btn<'_> {
     }
 }
 
-/// Page complète. `mark` : icône sur une pastille de couleur (sinon logo du hub) ; `panels` et `hint` sont du HTML déjà
+/// Page complète. `mark` : icône sur une pastille de couleur, sinon logo du hub ; `panels` et `hint` sont du HTML déjà
 /// échappé par l'appelant.
 struct Page<'a> {
     status: StatusCode,
     tone: Tone,
     mark: Option<&'static str>,
+    /// Without `mark`: the logo above the title, and no second one in the corner. Off: only the one in the corner.
+    logo: bool,
     eyebrow: Option<&'a str>,
     title: &'a str,
     lead: &'a str,
@@ -122,6 +124,7 @@ impl Default for Page<'_> {
             status: StatusCode::OK,
             tone: Tone::Brand,
             mark: None,
+            logo: true,
             eyebrow: None,
             title: "",
             lead: "",
@@ -141,7 +144,17 @@ impl Page<'_> {
         let v = &*ASSET_VERSION;
         let mark = match self.mark {
             Some(paths) => format!(r#"<div class="mark">{}</div>"#, icon::svg(paths)),
-            None => format!(r#"<img class="logo" src="{assets}/icon.svg?v={v}" alt="" width="64" height="64">"#),
+            None if self.logo => format!(r#"<img class="logo" src="{assets}/icon.svg?v={v}" alt="" width="48" height="48">"#),
+            None => String::new(),
+        };
+        let brand = if self.mark.is_some() || !self.logo {
+            format!(
+                r#"<a class="brand" href="{}"><img src="{assets}/icon.svg?v={v}" alt="" width="28" height="28">{}</a>"#,
+                esc(&c.home),
+                esc(&c.site)
+            )
+        } else {
+            String::new()
         };
         let eyebrow = self.eyebrow.map(|e| format!(r#"<p class="eyebrow">{}</p>"#, esc(e))).unwrap_or_default();
         let actions = if self.actions.is_empty() {
@@ -169,9 +182,7 @@ impl Page<'_> {
 <link rel="stylesheet" href="{assets}/pages.css?v={v}">
 </head>
 <body class="{tone}">
-<div class="bg"></div>
-<header class="top">
-<a class="brand" href="{home}"><img src="{assets}/icon.svg?v={v}" alt="" width="28" height="28">{site}</a>
+<header class="top">{brand}
 <nav class="lang" aria-label="{lang_label}">{en}{fr}</nav>
 </header>
 <main>
@@ -182,14 +193,12 @@ impl Page<'_> {
 {panels}{actions}{hint}
 </div>
 </main>
-<footer>{footer}</footer>
 </body>
 </html>
 "#,
             lang = c.lang.code(),
             title = esc(self.title),
             tone = self.tone.class(),
-            home = esc(&c.home),
             site = esc(&c.site),
             refresh = refresh,
             lang_label = esc(t.lang_label),
@@ -197,7 +206,6 @@ impl Page<'_> {
             fr = lang_link(Lang::Fr, "FR"),
             lead = esc(self.lead),
             panels = self.panels,
-            footer = esc(t.footer),
         );
         let mut r = no_store((self.status, Html(html)).into_response());
         let issuer = if c.issuer.is_empty() { String::new() } else { format!(" {}", c.issuer) };
@@ -257,10 +265,10 @@ const USERNAME_ATTRS: &str =
 
 fn new_password_fields(t: &Texts) -> String {
     format!(
-        r#"{}{}<p class="rule">{}</p>"#,
+        r#"{}<p class="rule">{}</p>{}"#,
         secret(t.new_password, "new", "new-password"),
+        esc(t.password_rule),
         secret(t.confirm_password, "confirm", "new-password"),
-        esc(t.password_rule)
     )
 }
 
@@ -419,7 +427,7 @@ pub fn account(status: StatusCode, v: &AccountView<'_>) -> Response {
     let current = secret(t.current_password, "current", "current-password");
     if v.change_password {
         panels.push_str(&format!(
-            r#"<div class="panel"><p class="label">{}</p><form class="form" method="post" action="/account/password">{csrf}{current}{}<p class="rule">{}</p>{}</form></div>"#,
+            r#"<div class="panel"><h2>{}</h2><form class="form" method="post" action="/account/password">{csrf}{current}{}<p class="rule">{}</p>{}</form></div>"#,
             esc(t.change_password),
             new_password_fields(t),
             esc(t.change_password_note),
@@ -440,7 +448,7 @@ pub fn account(status: StatusCode, v: &AccountView<'_>) -> Response {
             )
         });
         panels.push_str(&format!(
-            r#"<div class="panel"><p class="label">{}</p><p class="text">{}</p>{}</div>"#,
+            r#"<div class="panel"><h2>{}</h2><p class="text">{}</p>{}</div>"#,
             esc(t.discord_label),
             esc(&note),
             form.unwrap_or_default()
@@ -453,7 +461,8 @@ pub fn account(status: StatusCode, v: &AccountView<'_>) -> Response {
         actions.push(Btn::Outline(&c.home, t.back_hub));
     }
     actions.push(Btn::Ghost(c.logout_href(), t.sign_out, icon::LOG_OUT));
-    Page { status, title: t.account_title, lead: &lead, panels, actions, forms: true, ..Default::default() }.render(&c)
+    Page { status, logo: false, title: t.account_title, lead: &lead, panels, actions, forms: true, ..Default::default() }
+        .render(&c)
 }
 
 /// Compte connecté, affiché sur les pages « accès refusé » et « ton compte »
@@ -484,10 +493,16 @@ impl<'a> Who<'a> {
             .avatar
             .filter(|a| a.starts_with("https://cdn.discordapp.com/"))
             .map(|a| format!(r#"<img src="{}" alt="" width="36" height="36">"#, esc(a)))
-            // Sans avatar Discord : initiale du nom
+            // Sans avatar Discord : initiales du premier et du dernier mot, comme dans le hub
             .unwrap_or_else(|| {
-                let initial: String = self.name.chars().next().map(|c| c.to_uppercase().collect()).unwrap_or_default();
-                format!(r#"<span class="initial" aria-hidden="true">{}</span>"#, esc(&initial))
+                let mut words = self.name.split_whitespace();
+                let initials: String = [words.next(), words.next_back()]
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|w| w.chars().next())
+                    .flat_map(char::to_uppercase)
+                    .collect();
+                format!(r#"<span class="initial" aria-hidden="true">{}</span>"#, esc(&initials))
             });
         let username = match (login, self.username) {
             (false, Some(u)) => format!("<span>@{}</span>", esc(u)),
@@ -566,7 +581,6 @@ pub fn closed(app: &str, message: Option<&str>, admin_login: Option<&str>) -> Re
         status: StatusCode::SERVICE_UNAVAILABLE,
         tone: Tone::Closed,
         mark: Some(icon::CLOCK),
-        eyebrow: Some(t.closed_eyebrow),
         title: &title,
         lead: t.closed_lead,
         panels,
@@ -583,11 +597,12 @@ pub fn closed(app: &str, message: Option<&str>, admin_login: Option<&str>) -> Re
 pub fn message(status: StatusCode, title: &str, text: &str, link: Option<(&str, &str)>) -> Response {
     let c = i18n::ctx();
     let ok = status.is_success();
+    let eyebrow = fill(c.t().error_eyebrow, status.as_str());
     Page {
         status,
         tone: if ok { Tone::Brand } else { Tone::Error },
         mark: Some(if ok { icon::LOG_OUT } else { icon::ALERT }),
-        eyebrow: (!ok).then_some(c.t().error_eyebrow),
+        eyebrow: (!ok).then_some(eyebrow.as_str()),
         title,
         lead: text,
         panels: String::new(),

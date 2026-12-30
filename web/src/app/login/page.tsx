@@ -1,15 +1,16 @@
 import { useSearchParams } from "react-router";
-import { LogIn } from "lucide-react";
 import { DiscordIcon } from "@/components/discord-icon";
 import { buttonVariants } from "@/components/ui/button";
-import { ThemeToggle } from "@/components/theme-toggle";
-import { LangPicker } from "@/components/lang-picker";
-import { useT } from "@/lib/i18n";
+import { Segmented } from "@/components/ui/tabs";
+import { Notice } from "@/components/ui/states";
+import { LANGS, setLang, useI18n, type Lang } from "@/lib/i18n";
 import { site } from "@/lib/site";
 
+// Same layout as the pages of the identity server (idp/static/pages.css), where the button leads.
 // Déjà connecté (sans erreur) : le serveur redirige vers / avant de servir la page
 export default function LoginPage() {
-  const t = useT();
+  const { lang, m } = useI18n();
+  const t = m.login;
   const [params] = useSearchParams();
   const error = params.get("error");
   const next = params.get("next");
@@ -17,24 +18,23 @@ export default function LoginPage() {
   const discordOnly = site.discord && !site.password;
   const href = `/api/auth/login${next?.startsWith("/") ? `?next=${encodeURIComponent(next)}` : ""}`;
   return (
-    <div className="relative grid min-h-dvh place-items-center overflow-hidden px-4">
-      <div className="bg-grid pointer-events-none absolute inset-0 -z-10" />
-      <div className="absolute top-4 right-4 flex items-center gap-1"><LangPicker /><ThemeToggle /></div>
-      <div className="w-full max-w-sm text-center">
-        <img src="/icon.svg" alt="" className="mx-auto size-16 drop-shadow-[0_10px_30px_rgba(99,102,241,.45)]" />
-        <h1 className="mt-6 text-3xl font-semibold tracking-tight">{site.name} {site.baseDomain}</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          {discordOnly ? t.login.introDiscord : t.login.intro}
-        </p>
-        {error && (
-          <p className="mt-6 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>
-        )}
-        {/* Lien simple (pas de fetch) : la connexion est une redirection complète */}
-        <a href={href} className={buttonVariants({ variant: discordOnly ? "discord" : "default", size: "lg", className: "mt-8 w-full" })}>
-          {discordOnly ? <><DiscordIcon className="size-5" /> {t.login.signInDiscord}</> : <><LogIn className="size-5" /> {t.login.signIn}</>}
-        </a>
-        <p className="mt-6 text-xs text-muted-foreground">{discordOnly ? t.login.noAccessDiscord : t.login.noAccess}</p>
+    <div className="flex min-h-dvh flex-col">
+      <div className="flex justify-end p-4">
+        <Segmented label={m.header.language} value={lang} onChange={(l) => void setLang(l)} items={(Object.keys(LANGS) as Lang[]).sort().map((l) => ({ value: l, label: l.toUpperCase(), hint: LANGS[l] }))} />
       </div>
+      <main className="grid flex-1 place-items-center px-4 pb-24">
+        <div className="w-full max-w-sm text-center">
+          <img src="/icon.svg" alt="" className="mx-auto size-12" />
+          <h1 className="mt-5 text-2xl font-semibold tracking-tight">{site.name}</h1>
+          <p className="mt-2 text-pretty text-muted-foreground">{discordOnly ? t.introDiscord : t.intro}</p>
+          {error && <Notice tone="danger" role="alert" className="mt-6 text-left">{error}</Notice>}
+          {/* Lien simple (pas de fetch) : la connexion est une redirection complète */}
+          <a href={href} className={buttonVariants({ variant: discordOnly ? "discord" : "default", size: "lg", className: "mt-6 w-full" })}>
+            {discordOnly ? <><DiscordIcon /> {t.signInDiscord}</> : t.signIn}
+          </a>
+          <p className="mt-6 text-sm text-muted-foreground">{discordOnly ? t.noAccessDiscord : t.noAccess}</p>
+        </div>
+      </main>
     </div>
   );
 }

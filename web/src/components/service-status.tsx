@@ -4,7 +4,7 @@ import { StatusDot } from "./status-dot";
 
 type Status = { up: boolean; code: number | null; ms: number | null };
 
-/** Statut d'un service de l'accueil, vérifié par le serveur (cache 60 s) ; « Vérification… » en attendant */
+/** State of a service of the home page, checked by the server (kept 60 s) */
 export function ServiceStatus({ slug }: { slug: string }) {
   const t = useT();
   const [s, setS] = useState<Status | null>(null);
@@ -16,20 +16,11 @@ export function ServiceStatus({ slug }: { slug: string }) {
       .catch(() => {});
     return () => ctrl.abort();
   }, [slug]);
-  if (!s) return <ServiceStatusFallback />;
+  const detail = s ? [s.code ? `HTTP ${s.code}` : t.home.unreachable, s.ms !== null && `${s.ms} ms`].filter(Boolean).join(" · ") : undefined;
   return (
-    <span className="flex items-center gap-2 text-xs text-muted-foreground" title={s.code ? `HTTP ${s.code}` : t.home.unreachable}>
-      <StatusDot up={s.up} />
-      {s.up ? t.home.online(s.ms) : t.home.offline}
-    </span>
-  );
-}
-
-export function ServiceStatusFallback() {
-  const t = useT();
-  return (
-    <span className="flex items-center gap-2 text-xs text-muted-foreground">
-      <StatusDot pending /> {t.home.checking}
+    <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground" title={detail}>
+      <StatusDot up={s?.up} pending={!s} />
+      {!s ? t.home.checking : s.up ? t.home.online : <span className="text-destructive-text">{t.home.offline}</span>}
     </span>
   );
 }

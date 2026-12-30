@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Loader2, Maximize2, Minimize2, Paperclip, Send, Trash2, X } from "lucide-react";
+import { Loader2, Maximize2, Minus, Paperclip, Send, Trash2, X } from "lucide-react";
 import { NeedConnect, reconnect, upload, type Address, type Email, type Identity, type Mailbox, type Session } from "@/lib/jmap";
-import { Button } from "@/components/ui/button";
-import { Select } from "@/components/ui/input";
+import { ask } from "@/components/ask";
+import { Button, IconButton } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
+import { popup } from "@/components/ui/menu";
+import { Select } from "@/components/ui/select";
+import { Kbd } from "@/components/ui/states";
 import { bytes } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { byRole, displayName, forwardBlock, parseAddress, plainText, prefixed, quote, shortTime } from "./format";
@@ -46,6 +50,9 @@ export function Composer({ session, accountId, boxesOf, init, contacts, onClose,
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const source = "source" in init ? init.source : null;
+  // Focus goes back where it was (a row of the list, a button) when the composer closes
+  const [opener] = useState(() => document.activeElement as HTMLElement | null);
+  useEffect(() => () => opener?.focus?.(), [opener]);
   const replyMeta = useRef<{ inReplyTo: string[] | null; references: string[] | null; replyOf: string | null }>({ inReplyTo: null, references: null, replyOf: null });
 
   // Identités : celles du compte affiché ; une boîte partagée sans droit d'envoi → la sienne
@@ -200,7 +207,7 @@ export function Composer({ session, accountId, boxesOf, init, contacts, onClose,
     if (!d || !drafts || !sent) return toast.error(t.composer.noFolders);
     if (d.to.length + d.cc.length + d.bcc.length === 0) return toast.error(t.composer.noRecipient);
     if (uploads.some((u) => !u.done && !u.error)) return toast.error(t.composer.uploading);
-    if (!d.subject.trim() && !confirm(t.composer.noSubjectConfirm)) return;
+    if (!d.subject.trim() && !(await ask.confirm({ title: t.composer.noSubjectTitle, text: t.composer.noSubjectText, action: t.composer.sendAnyway }))) return;
     setBusy("send");
     try {
       await sendDraft(session, d, drafts.id, sent.id);
@@ -215,7 +222,7 @@ export function Composer({ session, accountId, boxesOf, init, contacts, onClose,
   }
 
   async function discard() {
-    if ((dirty || draftId) && !confirm(t.composer.discardConfirm)) return;
+    if ((dirty || draftId) && !(await ask.confirm({ title: t.composer.discardTitle, text: t.composer.discardText, action: t.composer.discard, danger: true }))) return;
     if (draftId) await destroyEmails(session, account, [draftId]).catch(() => {});
     onSaved();
     onClose();
@@ -263,9 +270,9 @@ export function Composer({ session, accountId, boxesOf, init, contacts, onClose,
       aria-label={title}
       onKeyDown={onKey}
       className={cn(
-        "fixed z-50 flex flex-col overflow-hidden border bg-card shadow-2xl",
-        "inset-0 sm:inset-auto sm:right-4 sm:bottom-0 sm:w-[min(640px,calc(100vw-2rem))] sm:rounded-t-xl",
-        minimized ? "sm:h-11" : "sm:h-[min(640px,calc(100dvh-5rem))]",
+        "fixed z-40 flex flex-col overflow-hidden border bg-popover shadow-dialog",
+        "inset-0 sm:inset-auto sm:right-6 sm:bottom-0 sm:w-[min(640px,calc(100vw-3rem))] sm:rounded-t-xl sm:border-b-0",
+        minimized ? "sm:h-12" : "sm:h-[min(640px,calc(100dvh-5rem))]",
       )}
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes("Files")) {
@@ -280,33 +287,29 @@ export function Composer({ session, accountId, boxesOf, init, contacts, onClose,
         if (e.dataTransfer.files.length) addFiles(e.dataTransfer.files);
       }}
     >
-      <div className="flex h-11 shrink-0 items-center gap-2 border-b bg-muted/40 px-3">
-        <span className="min-w-0 flex-1 truncate text-sm font-medium">{title}</span>
-        <span className="hidden text-xs text-muted-foreground sm:inline">
+      <div className="flex h-12 shrink-0 items-center gap-1 border-b pr-2 pl-4">
+        <span className="min-w-0 flex-1 truncate font-semibold">{title}</span>
+        <span className="px-2 text-xs text-muted-foreground max-sm:hidden" role="status">
           {busy === "save" ? t.composer.saving : savedAt ? t.composer.savedAt(shortTime(savedAt)) : ""}
         </span>
-        <Button variant="ghost" size="icon" className="hidden size-7 sm:inline-flex" aria-label={minimized ? t.composer.expand : t.composer.minimize} onClick={() => setMinimized((m) => !m)}>
-          {minimized ? <Maximize2 /> : <Minimize2 />}
-        </Button>
-        <Button variant="ghost" size="icon" className="size-7" aria-label={t.composer.close} title={t.composer.closeHint} onClick={() => void close()}>
-          <X />
-        </Button>
+        <IconButton label={minimized ? t.composer.expand : t.composer.minimize} className="max-sm:hidden" onClick={() => setMinimized((m) => !m)}>{minimized ? <Maximize2 /> : <Minus />}</IconButton>
+        <IconButton label={t.composer.close} hint={t.composer.closeHint} onClick={() => void close()}><X /></IconButton>
       </div>
       {!minimized && (
         <>
-          <div className="grid shrink-0 gap-px border-b text-sm [&>*]:min-w-0">
+          <div className="shrink-0 divide-y border-b">
             <Row label={t.composer.from}>
               {identities === null ? (
                 <Loader2 className="size-4 animate-spin text-muted-foreground" />
               ) : identities.length === 0 ? (
-                <span className="text-xs text-destructive">{t.composer.noIdentity}</span>
+                <span className="text-destructive-text">{t.composer.noIdentity}</span>
+              ) : identities.length === 1 ? (
+                <span className="block truncate">{identityLabel(identities[0])}</span>
               ) : (
-                <Select value={identityId} onChange={(e) => touch(setIdentityId)(e.target.value)} className="h-8 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0">
-                  {identities.map((i) => <option key={i.id} value={i.id}>{i.name ? `${i.name} <${i.email}>` : i.email}</option>)}
-                </Select>
+                <Select bare aria-label={t.composer.from} value={identityId} onChange={touch(setIdentityId)} className="-ml-1.5 max-w-full" options={identities.map((i) => ({ value: i.id, label: identityLabel(i) }))} />
               )}
             </Row>
-            <Row label={t.composer.to} extra={!showCc && <button type="button" className="text-xs text-muted-foreground hover:text-foreground" onClick={() => setShowCc(true)}>{t.composer.showCc}</button>}>
+            <Row label={t.composer.to} extra={!showCc && <Button variant="ghost" size="sm" className="-mr-2" onClick={() => setShowCc(true)}>{t.composer.showCc}</Button>}>
               <Recipients value={to} onChange={touch(setTo)} contacts={contacts} autoFocus={init.mode === "new" || init.mode === "forward"} label={t.composer.recipients} />
             </Row>
             {showCc && (
@@ -316,7 +319,7 @@ export function Composer({ session, accountId, boxesOf, init, contacts, onClose,
               </>
             )}
             <Row label={t.composer.subject}>
-              <input value={subject} onChange={(e) => touch(setSubject)(e.target.value)} className="h-8 w-full bg-transparent outline-none" aria-label={t.composer.subject} />
+              <input value={subject} onChange={(e) => touch(setSubject)(e.target.value)} className="h-8 w-full bg-transparent font-medium outline-none pointer-coarse:text-base" aria-label={t.composer.subject} />
             </Row>
           </div>
           <div className="relative min-h-0 flex-1">
@@ -331,47 +334,39 @@ export function Composer({ session, accountId, boxesOf, init, contacts, onClose,
                 }
               }}
               aria-label={t.composer.body}
-              className="h-full w-full resize-none bg-transparent px-4 py-3 text-sm leading-relaxed outline-none"
+              className="h-full w-full resize-none bg-transparent px-4 py-3 leading-relaxed outline-none placeholder:text-muted-foreground/80 pointer-coarse:text-base"
               placeholder={t.composer.placeholder}
               autoFocus={init.mode === "to"}
             />
             {dragging && (
-              <div className="pointer-events-none absolute inset-2 grid place-items-center rounded-lg border-2 border-dashed border-primary bg-primary/10 text-sm font-medium text-primary">
+              <div className="pointer-events-none absolute inset-2 grid place-items-center rounded-lg border-2 border-dashed border-primary bg-popover/90 font-medium">
                 {t.composer.dropToAttach}
               </div>
             )}
           </div>
           {uploads.length > 0 && (
-            <ul className="flex max-h-28 shrink-0 flex-wrap gap-1.5 overflow-y-auto border-t px-3 py-2">
+            <ul className="flex max-h-28 shrink-0 flex-wrap gap-1.5 overflow-y-auto border-t px-4 py-2.5">
               {uploads.map((u) => (
-                <li key={u.key} className={cn("relative flex max-w-56 items-center gap-1.5 overflow-hidden rounded-md border bg-background/60 py-1 pr-1 pl-2 text-xs", u.error && "border-destructive/50")}>
-                  {!u.done && !u.error && <span className="absolute inset-y-0 left-0 bg-primary/15" style={{ width: `${Math.round((100 * u.sent) / Math.max(u.size, 1))}%` }} />}
-                  <Paperclip className="relative size-3 shrink-0 text-muted-foreground" />
-                  <span className="relative min-w-0 truncate" title={u.error ?? u.name}>{u.name}</span>
-                  <span className={cn("relative shrink-0", u.error ? "text-destructive" : "text-muted-foreground")}>{u.error ? t.composer.failed : bytes(u.size)}</span>
-                  <button type="button" aria-label={t.composer.remove(u.name)} className="relative rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-                    onClick={() => {
-                      setUploads((x) => x.filter((y) => y.key !== u.key));
-                      setDirty(true);
-                    }}>
-                    <X className="size-3" />
-                  </button>
+                <li key={u.key} className="max-w-64">
+                  <Chip title={u.error ?? u.name} invalid={!!u.error} className="relative overflow-hidden" removeLabel={t.composer.remove(u.name)} onRemove={() => {
+                    setUploads((x) => x.filter((y) => y.key !== u.key));
+                    setDirty(true);
+                  }}>
+                    {!u.done && !u.error && <span className="absolute inset-x-0 bottom-0 h-0.5 origin-left bg-series-1" style={{ transform: `scaleX(${u.sent / Math.max(u.size, 1)})` }} />}
+                    <Paperclip className="text-muted-foreground" />
+                    <span className="truncate">{u.name}</span>
+                    <span className={cn("shrink-0 text-xs", !u.error && "text-muted-foreground")}>{u.error ? t.composer.failed : bytes(u.size)}</span>
+                  </Chip>
                 </li>
               ))}
             </ul>
           )}
-          <div className="flex shrink-0 items-center gap-2 border-t px-3 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-            <Button onClick={() => void send()} disabled={busy === "send" || !identity}>
-              {busy === "send" ? <Loader2 className="animate-spin" /> : <Send />} {t.composer.send}
-            </Button>
-            <span className="hidden text-xs text-muted-foreground md:inline">{t.composer.sendKey}</span>
+          <div className="flex shrink-0 items-center gap-2 border-t px-4 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
+            <Button onClick={() => void send()} disabled={!identity} loading={busy === "send"}><Send /> {t.composer.send}</Button>
+            <Kbd className="px-1.5 pointer-coarse:hidden">{t.composer.sendKey}</Kbd>
             <input ref={fileRef} type="file" multiple hidden onChange={(e) => e.target.files && (addFiles(e.target.files), (e.target.value = ""))} />
-            <Button variant="ghost" size="icon" aria-label={t.composer.attach} title={t.composer.attachHint} onClick={() => fileRef.current?.click()}>
-              <Paperclip />
-            </Button>
-            <Button variant="ghost" size="icon" className="ml-auto text-muted-foreground hover:text-destructive" aria-label={t.composer.discard} title={t.composer.discard} onClick={() => void discard()}>
-              <Trash2 />
-            </Button>
+            <IconButton label={t.composer.attach} hint={t.composer.attachHint} className="ml-auto size-9" onClick={() => fileRef.current?.click()}><Paperclip /></IconButton>
+            <IconButton label={t.composer.discard} className="size-9" onClick={() => void discard()}><Trash2 /></IconButton>
           </div>
         </>
       )}
@@ -379,12 +374,14 @@ export function Composer({ session, accountId, boxesOf, init, contacts, onClose,
   );
 }
 
+const identityLabel = (i: Identity) => (i.name ? `${i.name} <${i.email}>` : i.email);
+
 function Row({ label, children, extra }: { label: string; children: React.ReactNode; extra?: React.ReactNode }) {
   return (
-    <div className="flex min-h-10 items-center gap-2 bg-card px-3 [&+&]:border-t">
-      <span className="w-12 shrink-0 text-xs text-muted-foreground">{label}</span>
-      <div className="min-w-0 flex-1">{children}</div>
-      {extra}
+    <div className="flex items-start gap-2 px-4">
+      <span className="flex h-11 w-14 shrink-0 items-center text-muted-foreground">{label}</span>
+      <div className="grid min-h-11 min-w-0 flex-1 content-center">{children}</div>
+      {extra && <div className="flex h-11 items-center">{extra}</div>}
     </div>
   );
 }
@@ -417,15 +414,11 @@ function Recipients({ value, onChange, contacts, autoFocus, label }: {
   };
 
   return (
-    <div className="relative flex flex-wrap items-center gap-1 py-1">
+    <div className="relative flex flex-wrap items-center gap-1.5 py-1.5 pointer-coarse:py-0.5">
       {value.map((a) => (
-        <span key={a.email} className="flex max-w-full items-center gap-1 rounded-full bg-primary/12 py-0.5 pr-1 pl-2 text-xs text-foreground" title={a.email}>
+        <Chip key={a.email} title={a.email} removeLabel={t.composer.remove(a.email)} onRemove={() => onChange(value.filter((v) => v.email !== a.email))}>
           <span className="truncate">{a.name ? displayName(a) : a.email}</span>
-          <button type="button" aria-label={t.composer.remove(a.email)} className="rounded-full p-0.5 opacity-60 hover:bg-black/10 hover:opacity-100"
-            onClick={() => onChange(value.filter((v) => v.email !== a.email))}>
-            <X className="size-3" />
-          </button>
-        </span>
+        </Chip>
       ))}
       <input
         value={text}
@@ -459,15 +452,15 @@ function Recipients({ value, onChange, contacts, autoFocus, label }: {
             setActive((i) => (i - 1 + suggestions.length) % suggestions.length);
           }
         }}
-        className="h-7 min-w-32 flex-1 bg-transparent outline-none"
+        className="h-7 min-w-12 flex-1 bg-transparent outline-none pointer-coarse:h-10 pointer-coarse:text-base"
         inputMode="email"
         autoComplete="off"
       />
       {focused && suggestions.length > 0 && (
-        <ul role="listbox" className="absolute top-full left-0 z-10 mt-1 w-full max-w-sm overflow-hidden rounded-lg border bg-card text-sm shadow-lg">
+        <ul role="listbox" className={cn(popup, "absolute top-full left-0 z-10 mt-1 w-full max-w-sm")}>
           {suggestions.map((s, i) => (
             <li key={s.email} role="option" aria-selected={i === active}
-              className={cn("cursor-pointer px-3 py-1.5", i === active && "bg-muted")}
+              className={cn("cursor-pointer truncate rounded-sm px-2.5 py-2", i === active && "bg-muted")}
               onMouseDown={(e) => {
                 e.preventDefault();
                 onChange([...value, s]);

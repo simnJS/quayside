@@ -2,14 +2,16 @@
 // disponibilité vérifiée pendant la frappe (adresse et alias), type (perso, d'équipe, partagée) et personnes.
 // Le serveur revérifie tout avant d'écrire : ce qui est montré ici n'est qu'une aide.
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import {
-  AtSign, Check, CircleAlert, CircleCheck, CircleX, Inbox, Loader2, MailPlus, Plus, Search, User as UserIcon, UserPlus, Users, X,
-} from "lucide-react";
+import { Check, CircleAlert, CircleCheck, CircleX, Inbox, Loader2, Plus, User as UserIcon, UserPlus, Users } from "lucide-react";
 import { mailCheckAction, mailCreateAction, type MailCheck, type MailboxKind } from "../actions";
 import { useUsers, type PickerUser } from "@/components/user-picker";
 import { Avatar } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
-import { Input, Label } from "@/components/ui/input";
+import { AddButton, Button } from "@/components/ui/button";
+import { Chip, PersonChip } from "@/components/ui/chip";
+import { Dialog } from "@/components/ui/dialog";
+import { Field, fieldClass, Input, Label, SearchInput } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { Kbd, Notice } from "@/components/ui/states";
 import { revalidatePage } from "@/lib/api";
 import { useT, type Messages } from "@/lib/i18n";
 import { site } from "@/lib/site";
@@ -128,7 +130,8 @@ export function CreateMailboxDialog({
   /** Compte → sa boîte perso */
   homes: Record<string, string>;
 }) {
-  const t = useT().mailAdmin;
+  const m = useT();
+  const t = m.mailAdmin;
   const c = t.create;
   const users = useUsers();
   const uid = useId();
@@ -164,7 +167,6 @@ export function CreateMailboxDialog({
   const aliasDomain = typedAliasSplit.candidates.length === 1 ? typedAliasSplit.candidates[0] : chosenAliasDomain;
 
   const localInput = useRef<HTMLInputElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
 
   // Champ réécrit (majuscule, accent ou espace tapé au milieu du texte) : le curseur est remis à sa place juste après
   // que React a écrit la valeur, avant la frappe suivante
@@ -288,413 +290,229 @@ export function CreateMailboxDialog({
     }
   };
 
-  // Ouverture : focus sur l'adresse, page figée ; fermeture : focus rendu au bouton qui a ouvert
-  useEffect(() => {
-    if (!open) return;
-    const before = document.activeElement as HTMLElement | null;
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const f = setTimeout(() => (phase === "done" ? panel.current?.querySelector<HTMLElement>("[data-autofocus]") : localInput.current)?.focus());
-    return () => {
-      clearTimeout(f);
-      document.body.style.overflow = overflow;
-      before?.focus?.();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
-
-  if (!open) return null;
-
   const close = () => {
     if (phase === "saving") return;
     // Boîte créée : la prochaine ouverture repart d'un formulaire vide
     if (phase === "done") reset(false);
     onClose();
   };
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Escape") {
-      e.stopPropagation();
-      close();
-    } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && phase === "edit") {
-      e.preventDefault();
-      void submit();
-    } else if (e.key === "Tab" && panel.current) {
-      // Le focus reste dans la fenêtre
-      const els = [...panel.current.querySelectorAll<HTMLElement>("button:not([disabled]),input:not([disabled]):not([type=radio]),input[type=radio]:checked,select,[tabindex='0']")];
-      const [first, last] = [els[0], els[els.length - 1]];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last?.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first?.focus();
-      }
-    }
+  const another = () => {
+    reset(true);
+    setTimeout(() => localInput.current?.focus());
   };
-
-  const KindIcon = KIND_ICON[kind];
   const chosen = people.map((id) => users.find((u) => u.discordId === id) ?? { discordId: id, name: id, avatar: null, username: null });
+  const domainOptions = domains.map((d) => ({ value: d, label: d }));
+  /** Right part of an address field: the domain, or the one being typed after "@" */
+  const domainPart = (split: typeof typed, value: string, onPick: (d: string) => void) =>
+    split.typed !== null ? (
+      split.candidates.length === 1 && <span className="flex shrink-0 items-center gap-1.5 pr-2 text-muted-foreground"><span className="max-sm:hidden">{split.candidates[0]}</span> <Kbd>Tab</Kbd></span>
+    ) : (
+      <>
+        <span className="text-muted-foreground">@</span>
+        {domains.length > 1
+          ? <Select bare value={value} onChange={onPick} options={domainOptions} aria-label={c.domain} className="mr-0.5 max-w-[55%] shrink-0" />
+          : <span className="truncate pr-3 pl-0.5 text-muted-foreground">{value}</span>}
+      </>
+    );
+  const composed = (bad: boolean) => cn(
+    fieldClass, "flex items-center gap-0.5 px-0 has-[input:focus-visible]:border-ring has-[input:focus-visible]:ring-3 has-[input:focus-visible]:ring-ring/25",
+    bad && "border-destructive has-[input:focus-visible]:border-destructive has-[input:focus-visible]:ring-destructive/20",
+  );
+  const bareInput = "h-full min-w-0 flex-1 bg-transparent pl-3 outline-none placeholder:text-muted-foreground/80";
+  const aliasV = typedAlias ? verdict(typedAlias) : null;
+
+  if (phase === "done" && done) {
+    return (
+      <Dialog
+        open={open} onClose={close} size="sm" description={done.message}
+        title={<span className="flex items-start gap-2 break-all"><CircleCheck className="mt-0.5 size-5 shrink-0 text-success-text" /> {c.done.title(done.address)}</span>}
+        footer={<><Button variant="outline" onClick={another}><Plus /> {c.done.another}</Button><Button onClick={close}>{c.done.close}</Button></>}
+      />
+    );
+  }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm transition-opacity duration-200 starting:opacity-0 sm:items-center sm:p-4 motion-reduce:transition-none"
-      onMouseDown={(e) => e.target === e.currentTarget && close()}
+    <Dialog
+      open={open} onClose={close} locked={phase === "saving"} title={c.title} size="lg"
+      onOpenAutoFocus={(e) => { e.preventDefault(); localInput.current?.focus(); }}
+      footer={
+        <>
+          <span className={cn("min-w-0 flex-1 text-sm empty:hidden max-sm:order-last sm:empty:block", blocked === c.blocked.checking ? "text-muted-foreground" : "text-warning-text")} aria-live="polite">{localPart && blocked}</span>
+          <Button variant="outline" onClick={close} disabled={phase === "saving"}>{c.cancel}</Button>
+          <Button onClick={() => void submit()} disabled={!!blocked} loading={phase === "saving"} title={c.submitKeys(navigator.platform.startsWith("Mac") ? "⌘" : "Ctrl")}>
+            {phase === "saving" ? c.creating : c.submit}
+          </Button>
+        </>
+      }
     >
       <div
-        ref={panel}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={`${uid}-title`}
-        tabIndex={-1}
-        onKeyDown={onKeyDown}
-        className="flex max-h-[92dvh] outline-none w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl border bg-card text-card-foreground shadow-2xl transition-[opacity,translate,scale] duration-200 ease-out starting:translate-y-4 starting:opacity-0 sm:max-h-[min(90dvh,880px)] sm:rounded-2xl sm:starting:translate-y-1 sm:starting:scale-[0.98] motion-reduce:transition-none"
+        className="grid grid-cols-[minmax(0,1fr)] gap-6"
+        onKeyDown={(e) => {
+          if (e.key !== "Enter" || !(e.metaKey || e.ctrlKey)) return;
+          e.preventDefault();
+          void submit();
+        }}
       >
-        {/* En-tête : titre et aperçu de la boîte, toujours visibles */}
-        <div className="border-b bg-gradient-to-b from-primary/[0.07] to-transparent p-4 sm:p-5">
-          <div className="flex items-start gap-3">
-            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary"><MailPlus className="size-4.5" /></span>
-            <div className="min-w-0 flex-1">
-              <h2 id={`${uid}-title`} className="font-semibold tracking-tight">{c.title}</h2>
-              <p className="text-sm text-muted-foreground">{c.subtitle}</p>
+        {domains.length === 0 ? <Notice tone="danger" icon={CircleAlert}>{c.noDomains}</Notice> : (
+          <div className="grid gap-1.5">
+            <Label htmlFor={`${uid}-local`}>{c.address}</Label>
+            <div className={composed(!!localErr || addressV?.state === "bad")}>
+              <input
+                ref={localInput}
+                id={`${uid}-local`}
+                value={local}
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                placeholder={c.localPlaceholder}
+                aria-invalid={!!localErr || addressV?.state === "bad"}
+                aria-describedby={`${uid}-local-status`}
+                onChange={(e) => {
+                  // Adresse complète collée ou tapée : le domaine est choisi dès qu'il est complet
+                  const v = cleanTyped(e.target.value);
+                  const sp = splitTyped(v, domains);
+                  if (sp.typed !== null && domains.includes(sp.typed)) {
+                    setDomain(sp.typed);
+                    setLocal(sp.local);
+                  } else {
+                    keepCaret(e.target, e.target.value, v);
+                    setLocal(v);
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if ((e.key === "Tab" || e.key === "Enter") && !e.shiftKey && typed.candidates.length === 1 && !e.ctrlKey && !e.metaKey) {
+                    if (e.key === "Enter") e.preventDefault();
+                    commitDomain();
+                  }
+                }}
+                onBlur={commitDomain}
+                className={bareInput}
+              />
+              {domainPart(typed, domain, setDomain)}
             </div>
-            <Button variant="ghost" size="icon" onClick={close} aria-label={c.close} disabled={phase === "saving"}><X /></Button>
+            <p id={`${uid}-local-status`} className="flex min-h-4 items-center gap-1.5 text-xs" aria-live="polite">
+              {typed.typed !== null && typed.candidates.length > 1 ? <span className="text-muted-foreground">{typed.candidates.join(" · ")}</span>
+                : localErr ? <span className="text-destructive-text">{localErr}</span>
+                : !addressV ? <span className="text-muted-foreground">{c.addressHint}</span>
+                : addressV.state === "checking" ? <><StatusIcon v={addressV} /> <span className="text-muted-foreground">{c.status.checking}</span></>
+                : addressV.state === "bad" ? <><StatusIcon v={addressV} /> <span className="text-destructive-text">{addressV.message}</span></>
+                : addressV.state === "ok" ? <><StatusIcon v={addressV} /> <span className="text-success-text">{addressV.note ?? c.status.free}</span></>
+                : <span className="text-warning-text">{c.status.unchecked(check.error ?? "?")}</span>}
+            </p>
           </div>
-          {phase !== "done" && (
-            <div className="mt-4 flex items-center gap-3 rounded-xl border bg-card/80 p-3 shadow-xs">
-              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground"><KindIcon className="size-4.5" /></span>
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-base font-medium sm:text-lg" aria-live="polite">
-                  <span className={cn(!localPart && "text-muted-foreground/50")}>{localPart || c.localPlaceholder}</span>
-                  <span className="text-muted-foreground">@{domain}</span>
-                </div>
-                <div className="truncate text-xs text-muted-foreground">
-                  {[name.trim() || fallbackName, t.kinds[kind].title, c.summary.aliases(effAliases.length), c.summary.people(people.length)].join(" · ")}
-                </div>
-              </div>
-              {chosen.length > 0 && (
-                <div className="hidden -space-x-2 sm:flex">
-                  {chosen.slice(0, 4).map((u) => <Avatar key={u.discordId} src={u.avatar} name={u.name} className="size-7 ring-2 ring-card" />)}
-                </div>
-              )}
-              {addressV && <StatusPill v={addressV} t={c} />}
-            </div>
-          )}
-        </div>
-
-        {phase === "done" && done ? (
-          <Done address={done.address} message={done.message} t={c} onAnother={() => { reset(true); setTimeout(() => localInput.current?.focus()); }} onClose={close} />
-        ) : (
-          <>
-            <div className="grid grid-cols-[minmax(0,1fr)] gap-6 overflow-y-auto overscroll-contain p-4 sm:p-5">
-              {/* 1. Adresse */}
-              <Section n={1} title={c.sections.address} complete={addressV?.state === "ok"}>
-                {domains.length === 0 ? (
-                  <p className="text-sm text-destructive">{c.noDomains}</p>
-                ) : (
-                  <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
-                    <div className="grid gap-1.5">
-                      <Label htmlFor={`${uid}-local`}>{c.local}</Label>
-                      <div className={cn(
-                        "flex h-10 items-center rounded-md border border-input bg-background/60 shadow-xs transition focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30",
-                        (localErr || addressV?.state === "bad") && "border-destructive/60 focus-within:border-destructive focus-within:ring-destructive/20",
-                      )}>
-                        <input
-                          ref={localInput}
-                          id={`${uid}-local`}
-                          value={local}
-                          autoComplete="off"
-                          spellCheck={false}
-                          placeholder={c.localPlaceholder}
-                          aria-invalid={!!localErr || addressV?.state === "bad"}
-                          aria-describedby={`${uid}-local-status`}
-                          onChange={(e) => {
-                            // Adresse complète collée ou tapée : le domaine est choisi dès qu'il est complet
-                            const v = cleanTyped(e.target.value);
-                            const sp = splitTyped(v, domains);
-                            if (sp.typed !== null && domains.includes(sp.typed)) {
-                              setDomain(sp.typed);
-                              setLocal(sp.local);
-                            } else {
-                              keepCaret(e.target, e.target.value, v);
-                              setLocal(v);
-                            }
-                          }}
-                          onKeyDown={(e) => {
-                            if ((e.key === "Tab" || e.key === "Enter") && !e.shiftKey && typed.candidates.length === 1 && !e.ctrlKey && !e.metaKey) {
-                              if (e.key === "Enter") e.preventDefault();
-                              commitDomain();
-                            }
-                          }}
-                          onBlur={commitDomain}
-                          className="h-full min-w-0 flex-1 bg-transparent pl-3 text-sm outline-none placeholder:text-muted-foreground/60"
-                        />
-                        {typed.typed === null ? (
-                          <span className="pointer-events-none truncate pr-3 text-sm text-muted-foreground">@{domain}</span>
-                        ) : typed.candidates.length === 1 ? (
-                          <span className="pointer-events-none flex shrink-0 items-center gap-1.5 pr-2 text-sm text-muted-foreground">
-                            <span className="max-sm:hidden">→ {typed.candidates[0]}</span><Kbd>Tab</Kbd>
-                          </span>
-                        ) : null}
-                      </div>
-                      <p id={`${uid}-local-status`} className="min-h-4 text-xs" aria-live="polite">
-                        {typed.typed !== null && typed.candidates.length > 1 ? <span className="text-muted-foreground">{typed.candidates.join(" · ")}</span>
-                          : localErr ? <span className="text-destructive">{localErr}</span>
-                          : addressV?.state === "bad" ? <span className="text-destructive">{addressV.message}</span>
-                          : addressV?.state === "ok" && addressV.note ? <span className="text-success">{addressV.note}</span>
-                          : addressV?.state === "unknown" && check.error ? <span className="text-warning">{c.status.unchecked(check.error)}</span>
-                          : null}
-                      </p>
-                    </div>
-                    <div className="grid gap-1.5">
-                      <Label id={`${uid}-domain`}>{c.domain}</Label>
-                      <div role="radiogroup" aria-labelledby={`${uid}-domain`} className="flex flex-wrap gap-1.5">
-                        {domains.map((d) => (
-                          <label
-                            key={d}
-                            className={cn(
-                              "flex cursor-pointer items-center gap-1 rounded-full border bg-background/50 px-3 py-1 text-sm text-muted-foreground transition hover:bg-muted has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/40",
-                              d === domain && "border-primary/60 bg-primary/10 text-foreground hover:bg-primary/10",
-                            )}
-                          >
-                            <input type="radio" name={`${uid}-domain`} value={d} checked={d === domain} onChange={() => setDomain(d)} className="sr-only" />
-                            <AtSign className="size-3.5 opacity-60" />{d}
-                          </label>
-                        ))}
-                      </div>
-                    </div>
-                    <div className="grid gap-1.5">
-                      <Label htmlFor={`${uid}-name`}>{c.name} <span className="font-normal opacity-70">({c.optional})</span></Label>
-                      <Input id={`${uid}-name`} value={name} onChange={(e) => setName(e.target.value)} placeholder={fallbackName} maxLength={100} />
-                      <p className="text-xs text-muted-foreground">{c.nameHint(fallbackName)}</p>
-                    </div>
-                  </div>
-                )}
-              </Section>
-
-              {/* 2. Type */}
-              <Section n={2} title={c.sections.kind} complete>
-                <div role="radiogroup" aria-label={c.sections.kind} className="grid gap-2 sm:grid-cols-3">
-                  {KINDS.map((k) => {
-                    const Icon = KIND_ICON[k];
-                    return (
-                      <label
-                        key={k}
-                        className={cn(
-                          "relative flex cursor-pointer flex-col gap-1 rounded-xl border bg-background/40 p-3 transition hover:bg-muted/60 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/40",
-                          kind === k && "border-primary/60 bg-primary/[0.07] ring-1 ring-primary/30 hover:bg-primary/[0.07]",
-                        )}
-                      >
-                        <input type="radio" name={`${uid}-kind`} value={k} checked={kind === k} onChange={() => setKind(k)} className="sr-only" />
-                        <span className="flex items-center gap-2 text-sm font-medium">
-                          <Icon className={cn("size-4 text-muted-foreground transition", kind === k && "text-primary")} />
-                          {t.kinds[k].title}
-                          <Check className={cn("ml-auto size-4 text-primary transition", kind === k ? "scale-100 opacity-100" : "scale-50 opacity-0")} />
-                        </span>
-                        <span className="text-xs leading-snug text-muted-foreground">{t.kinds[k].description}</span>
-                      </label>
-                    );
-                  })}
-                </div>
-              </Section>
-
-              {/* 3. Personnes */}
-              <Section n={3} title={c.sections.people} optional={kind === "personal" ? undefined : c.optional} complete={people.length > 0 && !peopleBad}>
-                <People
-                  t={c} kind={kind} users={users} homes={homes} people={people} chosen={chosen} query={query} setQuery={setQuery}
-                  why={why} toggle={toggle}
-                />
-              </Section>
-
-              {/* 4. Alias */}
-              <Section n={4} title={c.sections.aliases} optional={c.optional} complete={aliases.length > 0 && !aliasBad}>
-                <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
-                  <div className="flex gap-2">
-                    <div className={cn(
-                      "flex h-9 min-w-0 flex-1 items-center rounded-md border border-input bg-background/60 shadow-xs transition focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30",
-                      typedAlias && verdict(typedAlias).state === "bad" && "border-destructive/60",
-                    )}>
-                      <input
-                        value={aliasLocal}
-                        autoComplete="off"
-                        spellCheck={false}
-                        aria-label={c.sections.aliases}
-                        placeholder={c.aliasPlaceholder}
-                        onChange={(e) => {
-                          const v = cleanTyped(e.target.value);
-                          const sp = splitTyped(v, domains);
-                          if (sp.typed !== null && domains.includes(sp.typed)) {
-                            setAliasDomain(sp.typed);
-                            setAliasLocal(sp.local);
-                          } else {
-                            keepCaret(e.target, e.target.value, v);
-                            setAliasLocal(v);
-                          }
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" && !e.metaKey && !e.ctrlKey) {
-                            e.preventDefault();
-                            addAlias();
-                          } else if (e.key === "Backspace" && !aliasLocal && aliases.length) {
-                            setAliases((a) => a.slice(0, -1));
-                          }
-                        }}
-                        className="h-full min-w-0 flex-1 bg-transparent pl-3 text-sm outline-none placeholder:text-muted-foreground/60"
-                      />
-                      <span className="text-sm text-muted-foreground">@</span>
-                      <select
-                        value={aliasDomain}
-                        onChange={(e) => { setAliasDomain(e.target.value); setAliasLocal(aliasPart); }}
-                        aria-label={c.domain}
-                        className="h-full max-w-[45%] cursor-pointer truncate bg-transparent pr-2 pl-0.5 text-sm text-muted-foreground outline-none"
-                      >
-                        {domains.map((d) => <option key={d} value={d}>{d}</option>)}
-                      </select>
-                    </div>
-                    <Button
-                      type="button" variant="outline" className="h-9"
-                      disabled={!typedAlias || aliases.includes(typedAlias) || typedAlias === address}
-                      onClick={addAlias}
-                    >
-                      <Plus /> <span className="max-sm:sr-only">{c.addAlias}</span>
-                    </Button>
-                  </div>
-                  <p className="min-h-4 text-xs text-muted-foreground" aria-live="polite">
-                    {aliasErr ? <span className="text-destructive">{aliasErr}</span>
-                      : typedAlias === address && typedAlias ? <span className="text-destructive">{c.status.sameAsAddress}</span>
-                      : typedAlias && aliases.includes(typedAlias) ? c.duplicate
-                      : typedAlias && verdict(typedAlias).state === "bad" ? <span className="text-destructive">{(verdict(typedAlias) as { message: string }).message}</span>
-                      : c.aliasHint}
-                  </p>
-                  {suggestions.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-xs text-muted-foreground">{c.sameName}</span>
-                      {suggestions.map((s) => {
-                        const v = verdict(s);
-                        return (
-                          <button
-                            key={s} type="button" disabled={v.state === "bad"}
-                            title={v.state === "bad" ? v.message : undefined}
-                            onClick={() => setAliases((a) => [...a, s])}
-                            className="flex cursor-pointer items-center gap-1 rounded-full border border-dashed px-2 py-0.5 text-xs text-muted-foreground transition hover:border-primary/60 hover:bg-primary/5 hover:text-foreground disabled:cursor-not-allowed disabled:line-through disabled:opacity-50"
-                          >
-                            {v.state === "checking" ? <Loader2 className="size-3 animate-spin" /> : <Plus className="size-3" />}{s}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                  {aliases.length > 0 && (
-                    <ul className="flex flex-wrap gap-1.5">
-                      {aliases.map((a) => {
-                        const v = a === address ? ({ state: "bad", message: c.status.sameAsAddress } as const) : verdict(a);
-                        return (
-                          <li
-                            key={a}
-                            title={v.state === "bad" ? v.message : undefined}
-                            className={cn(
-                              "flex items-center gap-1 rounded-full border bg-background/60 py-0.5 pr-0.5 pl-2 text-xs transition duration-200 starting:scale-90 starting:opacity-0",
-                              v.state === "bad" && "border-destructive/50 bg-destructive/10 text-destructive",
-                            )}
-                          >
-                            <StatusIcon v={v} />
-                            {a}
-                            <button
-                              type="button" aria-label={c.removeAlias(a)}
-                              onClick={() => setAliases((x) => x.filter((y) => y !== a))}
-                              className="cursor-pointer rounded-full p-0.5 opacity-60 hover:bg-muted hover:opacity-100"
-                            >
-                              <X className="size-3" />
-                            </button>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                  {aliases.some((a) => verdict(a).state === "bad") && (
-                    <ul className="grid gap-0.5 text-xs text-destructive">
-                      {aliases.map((a) => ({ a, v: verdict(a) })).filter(({ v }) => v.state === "bad").map(({ a, v }) => (
-                        <li key={a}>{a} : {(v as { message: string }).message}</li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              </Section>
-
-              {error && (
-                <div role="alert" className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive starting:opacity-0 transition">
-                  <CircleAlert className="mt-0.5 size-4 shrink-0" /> <span>{error}</span>
-                </div>
-              )}
-            </div>
-
-            {/* Pied : raccourcis, raison d'un bouton grisé, actions */}
-            <div className="flex flex-wrap items-center gap-3 border-t bg-muted/30 px-4 py-3 sm:px-5">
-              <div className="hidden items-center gap-3 text-xs text-muted-foreground md:flex">
-                <span><Kbd>Esc</Kbd> {c.keys.close}</span>
-                <span><Kbd>{navigator.platform.startsWith("Mac") ? "⌘" : "Ctrl"}</Kbd> <Kbd>↵</Kbd> {c.keys.create}</span>
-              </div>
-              <span className={cn("min-w-0 flex-1 truncate text-right text-xs", blocked === c.blocked.checking ? "text-muted-foreground" : "text-warning")} aria-live="polite">
-                {localPart && blocked}
-              </span>
-              <div className="flex gap-2 max-sm:w-full">
-                <Button type="button" variant="ghost" onClick={close} disabled={phase === "saving"} className="max-sm:flex-1">{c.cancel}</Button>
-                <Button type="button" onClick={() => void submit()} disabled={!!blocked || phase !== "edit"} className="max-sm:flex-[2]">
-                  {phase === "saving" ? <><Loader2 className="animate-spin" /> {c.creating}</> : <><MailPlus /> {c.submit}</>}
-                </Button>
-              </div>
-            </div>
-          </>
         )}
+
+        <fieldset className="min-w-0">
+          <legend className="mb-1.5 font-medium">{c.sections.kind}</legend>
+          <div className="grid gap-2 sm:grid-cols-3">
+            {KINDS.map((k) => {
+              const Icon = KIND_ICON[k];
+              return (
+                <label
+                  key={k}
+                  className={cn(
+                    "flex gap-2.5 rounded-lg border p-3 transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring",
+                    kind === k ? "border-primary ring-1 ring-primary" : "hover:border-input hover:bg-muted/40",
+                  )}
+                >
+                  <input type="radio" name={`${uid}-kind`} value={k} checked={kind === k} onChange={() => setKind(k)} className="sr-only" />
+                  <Icon className={cn("mt-0.5 size-4 shrink-0", kind === k ? "text-link" : "text-muted-foreground")} />
+                  <span><span className="block font-medium">{t.kinds[k].title}</span><span className="mt-0.5 block text-xs text-pretty text-muted-foreground">{t.kinds[k].description}</span></span>
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+
+        <People t={c} kind={kind} users={users} homes={homes} people={people} chosen={chosen} query={query} setQuery={setQuery} why={why} toggle={toggle} />
+
+        <Field label={c.name} optional hint={c.nameHint}>
+          {(id, help) => <Input id={id} aria-describedby={help} value={name} onChange={(e) => setName(e.target.value)} placeholder={fallbackName} maxLength={100} />}
+        </Field>
+
+        {domains.length > 0 && (
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
+            <Label htmlFor={`${uid}-alias`}>{c.sections.aliases}<span className="font-normal text-muted-foreground"> ({m.common.optional})</span></Label>
+            <div className="flex gap-2">
+              <div className={composed(!!aliasErr || aliasV?.state === "bad")}>
+                <input
+                  id={`${uid}-alias`}
+                  value={aliasLocal}
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  aria-describedby={`${uid}-alias-status`}
+                  placeholder={c.aliasPlaceholder}
+                  onChange={(e) => {
+                    const v = cleanTyped(e.target.value);
+                    const sp = splitTyped(v, domains);
+                    if (sp.typed !== null && domains.includes(sp.typed)) {
+                      setAliasDomain(sp.typed);
+                      setAliasLocal(sp.local);
+                    } else {
+                      keepCaret(e.target, e.target.value, v);
+                      setAliasLocal(v);
+                    }
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.metaKey && !e.ctrlKey) {
+                      e.preventDefault();
+                      addAlias();
+                    } else if (e.key === "Backspace" && !aliasLocal && aliases.length) {
+                      setAliases((a) => a.slice(0, -1));
+                    }
+                  }}
+                  className={bareInput}
+                />
+                {domainPart(typedAliasSplit, aliasDomain, (d) => { setAliasDomain(d); setAliasLocal(aliasPart); })}
+              </div>
+              <Button variant="outline" disabled={!typedAlias || aliases.includes(typedAlias) || typedAlias === address} onClick={addAlias}>{c.addAlias}</Button>
+            </div>
+            <p id={`${uid}-alias-status`} className="min-h-4 text-xs text-muted-foreground" aria-live="polite">
+              {aliasErr ? <span className="text-destructive-text">{aliasErr}</span>
+                : typedAlias === address && typedAlias ? <span className="text-destructive-text">{c.status.sameAsAddress}</span>
+                : typedAlias && aliases.includes(typedAlias) ? c.duplicate
+                : aliasV?.state === "bad" ? <span className="text-destructive-text">{aliasV.message}</span>
+                : c.aliasHint}
+            </p>
+            {(aliases.length > 0 || suggestions.length > 0) && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {aliases.map((a) => {
+                  const v = a === address ? ({ state: "bad", message: c.status.sameAsAddress } as const) : verdict(a);
+                  return (
+                    <Chip key={a} title={v.state === "bad" ? v.message : undefined} invalid={v.state === "bad"} removeLabel={c.removeAlias(a)} onRemove={() => setAliases((x) => x.filter((y) => y !== a))}>
+                      <StatusIcon v={v} /><span className="truncate">{a}</span>
+                    </Chip>
+                  );
+                })}
+                {/* The same name on the other domains, one click away; those that are taken are not offered */}
+                {suggestions.filter((s) => verdict(s).state !== "bad").map((s) => <AddButton key={s} onClick={() => setAliases((a) => [...a, s])}><span className="truncate">{s}</span></AddButton>)}
+              </div>
+            )}
+            <Problems items={aliases.map((a) => ({ key: a, name: a, v: verdict(a) })).flatMap(({ key, name: n, v }) => (v.state === "bad" ? [{ key, name: n, message: v.message }] : []))} />
+          </div>
+        )}
+
+        {error && <Notice tone="danger" icon={CircleAlert} role="alert">{error}</Notice>}
       </div>
-    </div>
+    </Dialog>
   );
 }
 
-function Section({ n, title, optional, complete, children }: {
-  n: number; title: string; optional?: string; complete?: boolean; children: React.ReactNode;
-}) {
+function Problems({ items }: { items: { key: string; name: string; message: string }[] }) {
+  if (items.length === 0) return null;
   return (
-    <section className="grid grid-cols-[minmax(0,1fr)] gap-2.5">
-      <h3 className="flex items-center gap-2 text-sm font-medium">
-        <span className={cn(
-          "grid size-5 place-items-center rounded-full text-[11px] font-semibold tabular-nums transition-colors duration-300",
-          complete ? "bg-success/15 text-success" : "bg-muted text-muted-foreground",
-        )}>
-          {complete ? <Check className="size-3" strokeWidth={3} /> : n}
-        </span>
-        {title}
-        {optional && <span className="text-xs font-normal text-muted-foreground">{optional}</span>}
-      </h3>
-      {children}
-    </section>
+    <ul className="grid gap-0.5 text-xs text-destructive-text">
+      {items.map((i) => <li key={i.key}><span className="font-medium">{i.name}</span> · {i.message}</li>)}
+    </ul>
   );
 }
 
 function StatusIcon({ v }: { v: Verdict }) {
-  if (v.state === "checking") return <Loader2 className="size-3 animate-spin text-muted-foreground" />;
-  if (v.state === "ok") return <CircleCheck className="size-3 text-success" />;
-  if (v.state === "bad") return <CircleX className="size-3" />;
-  return <CircleAlert className="size-3 text-warning" />;
-}
-
-function StatusPill({ v, t }: { v: Verdict; t: T["create"] }) {
-  const [label, cls] =
-    v.state === "checking" ? [t.status.checking, "bg-muted text-muted-foreground"]
-      : v.state === "ok" ? [t.status.free, "bg-success/15 text-success"]
-      : v.state === "bad" ? [v.message, "bg-destructive/15 text-destructive"]
-      : ["?", "bg-warning/15 text-warning"];
-  return (
-    <span
-      key={v.state}
-      title={label}
-      className={cn("flex max-w-[45%] shrink-0 items-center gap-1 rounded-full px-2 py-1 text-xs font-medium transition duration-200 starting:scale-90 starting:opacity-0 motion-reduce:transition-none", cls)}
-    >
-      {v.state === "checking" ? <Loader2 className="size-3.5 animate-spin" />
-        : v.state === "ok" ? <CircleCheck className="size-3.5" />
-        : v.state === "bad" ? <CircleX className="size-3.5" /> : <CircleAlert className="size-3.5" />}
-      <span className="truncate max-sm:hidden">{label}</span>
-    </span>
-  );
+  if (v.state === "checking") return <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" />;
+  if (v.state === "ok") return <CircleCheck className="size-3.5 shrink-0 text-success-text" />;
+  if (v.state === "bad") return <CircleX className="size-3.5 shrink-0 text-destructive-text" />;
+  return <CircleAlert className="size-3.5 shrink-0 text-warning-text" />;
 }
 
 function People({ t, kind, users, homes, people, chosen, query, setQuery, why, toggle }: {
@@ -709,134 +527,57 @@ function People({ t, kind, users, homes, people, chosen, query, setQuery, why, t
   why: (id: string) => string | null;
   toggle: (id: string) => void;
 }) {
+  const m = useT();
   const q = query.trim().toLowerCase();
   // Ceux qui conviennent au type d'abord, puis par nom
   const list = users
     .filter((u) => !q || [u.name, u.username ?? "", u.discordId, u.discord ?? ""].some((x) => x.toLowerCase().includes(q)))
     .sort((a, b) => Number(!!why(a.discordId)) - Number(!!why(b.discordId)) || a.name.localeCompare(b.name));
   const rawId = site.discord && DISCORD_ID.test(query.trim()) && !users.some((u) => u.discordId === query.trim() || u.discord === query.trim()) ? query.trim() : null;
+  // Chosen people the list does not show: hidden by the search, or a raw Discord ID
+  const elsewhere = chosen.filter((u) => !list.some((x) => x.discordId === u.discordId));
+  const row = "flex min-h-12 w-full min-w-0 items-center gap-3 border-b px-3 py-1.5 text-left outline-offset-[-2px] transition-colors last:border-b-0 hover:bg-muted/50 disabled:hover:bg-transparent";
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-2.5">
-      <p className="text-xs text-muted-foreground">{t.peopleHint[kind]}</p>
-      {chosen.length > 0 && (
-        <ul className="flex flex-wrap gap-1.5">
-          {chosen.map((u) => {
-            const problem = why(u.discordId);
-            return (
-              <li
-                key={u.discordId}
-                title={problem ?? undefined}
-                className={cn(
-                  "flex items-center gap-1.5 rounded-full border bg-background/60 py-0.5 pr-0.5 pl-0.5 text-xs transition duration-200 starting:scale-90 starting:opacity-0",
-                  problem ? "border-destructive/50 bg-destructive/10 text-destructive" : "border-primary/40 bg-primary/10",
-                )}
-              >
-                <Avatar src={u.avatar} name={u.name} className="size-5" />
-                {u.name}
-                <button type="button" aria-label={t.removePerson(u.name)} onClick={() => toggle(u.discordId)}
-                  className="cursor-pointer rounded-full p-0.5 opacity-60 hover:bg-muted hover:opacity-100">
-                  <X className="size-3" />
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {chosen.some((u) => why(u.discordId)) && (
-        <ul className="grid gap-0.5 text-xs text-destructive">
-          {chosen.filter((u) => why(u.discordId)).map((u) => <li key={u.discordId}>{u.name} : {why(u.discordId)}</li>)}
-        </ul>
-      )}
-      {users.length > 6 && (
-        <div className="relative">
-          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.search} className="h-8 pl-8 text-xs" aria-label={t.search} />
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
+      <p className="font-medium">{t.sections.people}{kind !== "personal" && <span className="font-normal text-muted-foreground"> ({m.common.optional})</span>}</p>
+      <p className="text-xs text-pretty text-muted-foreground">{t.peopleHint[kind]}</p>
+      {elsewhere.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {elsewhere.map((u) => <PersonChip key={u.discordId} name={u.name} avatar={u.avatar} id={u.discordId} invalid={!!why(u.discordId)} title={why(u.discordId) ?? undefined} removeLabel={t.removePerson(u.name)} onRemove={() => toggle(u.discordId)} />)}
         </div>
       )}
-      <div role={kind === "personal" ? "radiogroup" : "group"} aria-label={t.sections.people} className="grid max-h-64 grid-cols-[minmax(0,1fr)] gap-1.5 overflow-y-auto rounded-lg sm:grid-cols-2">
-        {list.map((u) => {
-          const sel = people.includes(u.discordId);
-          const problem = why(u.discordId);
-          const home = homes[u.discordId];
-          return (
-            <button
-              key={u.discordId}
-              type="button"
-              role={kind === "personal" ? "radio" : "checkbox"}
-              aria-checked={sel}
-              disabled={!!problem && !sel}
-              title={problem ?? undefined}
-              onClick={() => toggle(u.discordId)}
-              className={cn(
-                "flex min-w-0 cursor-pointer items-center gap-2.5 rounded-lg border p-2 text-left transition",
-                sel ? (problem ? "border-destructive/50 bg-destructive/10" : "border-primary/50 bg-primary/[0.08] ring-1 ring-primary/25") : "bg-background/40 hover:bg-muted/60",
-                !!problem && !sel && "cursor-not-allowed opacity-50 hover:bg-background/40",
-              )}
-            >
-              <span className="relative shrink-0">
-                <Avatar src={u.avatar} name={u.name} className="size-8" />
-                <span className={cn(
-                  "absolute -right-1 -bottom-1 grid size-4 place-items-center rounded-full bg-primary text-primary-foreground ring-2 ring-card transition duration-200",
-                  sel ? "scale-100 opacity-100" : "scale-50 opacity-0",
-                )}>
-                  <Check className="size-2.5" strokeWidth={3} />
+      <Problems items={chosen.flatMap((u) => { const message = why(u.discordId); return message ? [{ key: u.discordId, name: u.name, message }] : []; })} />
+      <div className="mt-0.5 overflow-hidden rounded-md border border-input">
+        {(users.length > 6 || site.discord) && <div className="border-b p-1.5"><SearchInput value={query} onChange={setQuery} placeholder={site.discord ? m.users.picker.searchDiscord : m.users.picker.search} /></div>}
+        <div role={kind === "personal" ? "radiogroup" : "group"} aria-label={t.sections.people} className="max-h-56 overflow-y-auto">
+          {list.map((u) => {
+            const sel = people.includes(u.discordId);
+            const problem = why(u.discordId);
+            const home = homes[u.discordId];
+            return (
+              <button
+                key={u.discordId} type="button" role={kind === "personal" ? "radio" : "checkbox"} aria-checked={sel}
+                disabled={!!problem && !sel} title={problem ?? undefined} onClick={() => toggle(u.discordId)}
+                className={cn(row, sel && "bg-accent hover:bg-accent")}
+              >
+                <Avatar src={u.avatar} name={u.name} id={u.discordId} className={cn(!!problem && !sel && "opacity-50")} />
+                <span className="min-w-0 flex-1">
+                  <span className={cn("block truncate font-medium", !!problem && !sel && "text-muted-foreground")}>{u.name}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{home ? (kind === "personal" ? t.hasBox(home) : home) : t.noBox}</span>
                 </span>
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium">{u.name}</span>
-                <span className="block truncate text-[11px] text-muted-foreground">
-                  {home ? (kind === "personal" ? t.hasBox(home) : home) : t.noBox}
-                </span>
-              </span>
+                {sel && <Check className="size-4 shrink-0 text-link" />}
+              </button>
+            );
+          })}
+          {rawId && (
+            <button type="button" disabled={!!why(rawId) && !people.includes(rawId)} title={why(rawId) ?? undefined} onClick={() => { toggle(rawId); setQuery(""); }} className={row}>
+              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground"><UserPlus className="size-4" /></span>
+              <span className="min-w-0"><span className="block font-medium">{m.users.picker.newUser}</span><span className="block truncate font-mono text-xs text-muted-foreground">{rawId}</span></span>
             </button>
-          );
-        })}
-        {rawId && (
-          <button
-            type="button"
-            disabled={!!why(rawId) && !people.includes(rawId)}
-            title={why(rawId) ?? undefined}
-            onClick={() => { toggle(rawId); setQuery(""); }}
-            className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-dashed p-2 text-left transition hover:bg-muted/60 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <span className="grid size-8 place-items-center rounded-full bg-accent text-accent-foreground"><UserPlus className="size-4" /></span>
-            <span className="min-w-0">
-              <span className="block text-sm">{t.newId}</span>
-              <span className="block truncate font-mono text-[11px] text-muted-foreground">{rawId}</span>
-            </span>
-          </button>
-        )}
-        {list.length === 0 && !rawId && <p className="p-2 text-xs text-muted-foreground">{t.noMatch}</p>}
-      </div>
-      {people.length === 0 && kind !== "personal" && <p className="text-xs text-muted-foreground">{t.nobody}</p>}
-    </div>
-  );
-}
-
-function Done({ address, message, t, onAnother, onClose }: {
-  address: string; message: string; t: T["create"]; onAnother: () => void; onClose: () => void;
-}) {
-  return (
-    <div className="grid place-items-center gap-4 px-6 py-10 text-center">
-      <span className="relative grid size-14 place-items-center rounded-full bg-success/15 text-success transition duration-500 ease-out starting:scale-50 starting:opacity-0 motion-reduce:transition-none">
-        <CircleCheck className="size-7" />
-      </span>
-      <div className="grid gap-1">
-        <h3 className="text-lg font-semibold tracking-tight break-all">{t.done.title(address)}</h3>
-        <p className="max-w-md text-sm text-muted-foreground">{message}</p>
-      </div>
-      <div className="flex flex-wrap justify-center gap-2">
-        <Button variant="outline" onClick={onAnother}><Plus /> {t.done.another}</Button>
-        <Button data-autofocus autoFocus onClick={onClose}>{t.done.close}</Button>
+          )}
+          {list.length === 0 && !rawId && <p className="p-3 text-muted-foreground">{m.users.picker.empty(site.discord)}</p>}
+        </div>
       </div>
     </div>
-  );
-}
-
-export function Kbd({ children, className }: { children: React.ReactNode; className?: string }) {
-  return (
-    <kbd className={cn("inline-grid min-w-5 place-items-center rounded border border-b-2 bg-background px-1 font-sans text-[10px] leading-4 font-medium text-muted-foreground", className)}>
-      {children}
-    </kbd>
   );
 }

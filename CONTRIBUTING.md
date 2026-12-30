@@ -43,6 +43,7 @@ npm --prefix web run build
 ```
 
 - Texts shown to people exist in English and in French: `web/src/i18n/{en,fr}/`, and `t!("français", "English")` on the server.
+- The interface has one set of components, `web/src/components/ui/`, and its colours, sizes and radii in `web/src/app/globals.css`: use them rather than new ones. The sign-in pages (`idp/static/pages.css`) repeat those values.
 - Add a test for what you fix. Changes to the sign-in belong in `idp/tests/abuse.rs` too.
 - A new environment variable goes in [docs/configuration.md](docs/configuration.md), and must not have a default that suits only
   your installation.
